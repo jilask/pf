@@ -100,7 +100,7 @@ class ArchPortfolio {
         const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
 
         if (initialPane && initialPane.toLowerCase() === 'gallery') {
-            this.navigateToSection('gallery');
+            this.navigateToSection('gallery', true);
         } else {
             this.loadSection('about');
         }
@@ -757,17 +757,17 @@ class ArchPortfolio {
         setInterval(() => this.updateSystemInfo(), 5000);
     }
 
-    navigateToSection(command) {
+    navigateToSection(command, immediate = false) {
         const navItem = document.querySelector(`.nav-item[data-command="${command}"]`);
         const targetWorkspace = command === 'gallery' ? 3 : 2;
 
-        this.switchWorkspace(targetWorkspace);
-        this.executeCommand(command);
+        this.switchWorkspace(targetWorkspace, immediate);
+        this.executeCommand(command, immediate);
         if (navItem) {
             this.updateActiveNav(navItem);
         }
 
-        if (window.innerWidth < 768) {
+        if (!immediate && window.innerWidth < 768) {
             const targetWindow = document.getElementById('portfolio-window');
             if (targetWindow) {
                 targetWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -797,7 +797,7 @@ class ArchPortfolio {
         });
     }
 
-    switchWorkspace(index) {
+    switchWorkspace(index, immediate = false) {
         if (typeof this.recordNavigationForAiCore === 'function') {
             this.recordNavigationForAiCore();
         }
@@ -816,7 +816,7 @@ class ArchPortfolio {
         const grid = document.getElementById('window-grid');
         const isReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        if (isReducedMotion) {
+        if (immediate || isReducedMotion) {
             this.applyWorkspaceLayout(index);
             return;
         }
@@ -1103,12 +1103,14 @@ class ArchPortfolio {
         activeItem.setAttribute('aria-selected', 'true');
     }
 
-    executeCommand(command) {
+    executeCommand(command, immediate = false) {
         if (this.currentTypeInterval) {
             clearInterval(this.currentTypeInterval);
+            this.currentTypeInterval = null;
         }
         if (this.currentLoadTimeout) {
             clearTimeout(this.currentLoadTimeout);
+            this.currentLoadTimeout = null;
         }
 
         // Restore main portfolio window if closed
@@ -1123,13 +1125,17 @@ class ArchPortfolio {
             mainWindow.style.borderColor = 'var(--border-active)';
         }
 
-        this.typeCommand(command);
+        this.typeCommand(command, immediate);
+        if (immediate) {
+            this.loadSection(command);
+            return;
+        }
         this.currentLoadTimeout = setTimeout(() => {
             this.loadSection(command);
         }, 200);
     }
 
-    typeCommand(command) {
+    typeCommand(command, immediate = false) {
         const commandElement = document.getElementById('typed-command');
         const commands = {
             'about': 'cat about.md',
@@ -1145,7 +1151,7 @@ class ArchPortfolio {
         const fullCommand = commands[command] || command;
         commandElement.textContent = '';
 
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (immediate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
             commandElement.textContent = fullCommand;
             return;
         }
