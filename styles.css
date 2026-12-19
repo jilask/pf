@@ -2471,7 +2471,7 @@ ntent Styling */
     #window-grid {
         display: flex !important;
         flex-direction: column !important;
-        gap: 12px !important;
+        gap: 8px !important;
         height: auto !important;
         grid-template-columns: none !important;
         grid-template-rows: none !important;
@@ -2529,8 +2529,12 @@ ntent Styling */
         text-overflow: ellipsis;
     }
 
+    #portfolio-window .window-content {
+        padding: 10px 12px;
+    }
+
     #nav-terminal .window-content {
-        padding: 8px;
+        padding: 6px 8px;
     }
 
     .nav-menu {
@@ -2626,10 +2630,12 @@ ntent Styling */
     #terminal-prompt {
         flex-wrap: wrap;
         word-break: break-all;
+        margin-bottom: 8px;
     }
 
     .section-title {
         font-size: 20px;
+        margin-bottom: 10px;
     }
 }
 
