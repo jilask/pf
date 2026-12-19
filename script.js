@@ -100,6 +100,9 @@ class ArchPortfolio {
         const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
 
         if (initialPane && initialPane.toLowerCase() === 'gallery') {
+            const allowedCategories = ['fashion', 'character', 'landscape', 'video'];
+            const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
+            this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
             this.navigateToSection('gallery', true);
         } else {
             this.loadSection('about');
