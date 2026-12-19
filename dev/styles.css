@@ -2471,7 +2471,7 @@ ntent Styling */
     #window-grid {
         display: flex !important;
         flex-direction: column !important;
-        gap: 12px !important;
+        gap: 8px !important;
         height: auto !important;
         grid-template-columns: none !important;
         grid-template-rows: none !important;
@@ -2483,7 +2483,7 @@ ntent Styling */
         max-height: none !important;
         min-height: unset !important;
         flex: none !important;
-        display: flex !important;
+        display: flex;
         grid-column: auto !important;
         grid-row: auto !important;
     }
@@ -2493,14 +2493,14 @@ ntent Styling */
         overflow-y: visible !important;
     }
 
-    /* Stack order below waybar */
-    #nav-terminal {
+    /* Stack order below waybar: owner content first, compact nav right below */
+    #portfolio-window {
         order: 1;
+        min-height: 280px;
     }
 
-    #portfolio-window {
+    #nav-terminal {
         order: 2;
-        min-height: 320px;
     }
 
     #ascii-viz {
@@ -2529,37 +2529,52 @@ ntent Styling */
         text-overflow: ellipsis;
     }
 
+    #portfolio-window .window-content {
+        padding: 10px 12px;
+    }
+
+    #nav-terminal .window-content {
+        padding: 6px 8px;
+    }
+
     .nav-menu {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 8px;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        gap: 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        padding-bottom: 4px;
     }
 
     .nav-item {
+        flex: 0 0 auto;
         min-height: 44px;
         padding: 10px 12px;
         font-size: 12px;
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
         border-radius: 4px;
+        border: 1px solid var(--border-color);
+        background: rgba(255, 255, 255, 0.02);
         touch-action: manipulation;
         box-sizing: border-box;
         white-space: nowrap;
-        overflow: hidden;
+    }
+
+    .nav-item.active {
+        border-color: var(--accent-blue);
+        border-left: 3px solid var(--accent-blue);
     }
 
     .nav-prompt,
-    .nav-cmd {
+    .nav-cmd,
+    .nav-file {
         flex-shrink: 0;
         white-space: nowrap;
-    }
-
-    .nav-file {
-        flex-shrink: 1;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     /* Content & Interactive Elements Touch Targets */
@@ -2615,10 +2630,12 @@ ntent Styling */
     #terminal-prompt {
         flex-wrap: wrap;
         word-break: break-all;
+        margin-bottom: 8px;
     }
 
     .section-title {
         font-size: 20px;
+        margin-bottom: 10px;
     }
 }
 
@@ -2628,19 +2645,29 @@ ntent Styling */
     .sys-item:nth-child(2) {
         display: none;
     }
+}
 
-    /* Single column navigation menu on mobile phone viewports so long commands like 'experience.log' and 'ls -la projects/' fit with ample space and never wrap/truncate */
-    .nav-menu {
-        grid-template-columns: 1fr;
+@media (max-width: 480px) {
+
+    /* Hide simulated CPU, RAM/disk, and WiFi indicators so Workspaces, Clock, and Battery fit cleanly without clipping down to 375px */
+    .sys-item:nth-child(1),
+    .sys-item:nth-child(2),
+    .sys-item:nth-child(3) {
+        display: none;
+    }
+
+    .waybar-right {
+        flex-shrink: 0;
+        overflow: visible;
+    }
+
+    .system-info {
+        gap: 0;
+        overflow: visible;
     }
 }
 
 @media (max-width: 400px) {
-
-    /* On narrow phone viewports (<400px), drop CPU indicator to keep WiFi, Battery, Clock, and Workspaces un-clipped */
-    .sys-item:nth-child(1) {
-        display: none;
-    }
 
     .gallery-grid {
         grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) !important;
