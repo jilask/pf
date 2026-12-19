@@ -2483,7 +2483,7 @@ ntent Styling */
         max-height: none !important;
         min-height: unset !important;
         flex: none !important;
-        display: flex !important;
+        display: flex;
         grid-column: auto !important;
         grid-row: auto !important;
     }
