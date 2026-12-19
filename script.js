@@ -85,6 +85,19 @@ class ArchPortfolio {
     }
 
     async init() {
+        // Resolve initial pane synchronously before async data fetch to avoid stale nav highlight flash
+        const urlParams = new URLSearchParams(window.location.search);
+        const queryOpen = urlParams.get('open');
+        const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
+        const isGalleryDeepLink = Boolean(initialPane && initialPane.toLowerCase() === 'gallery');
+
+        if (isGalleryDeepLink) {
+            const galleryNavItem = document.querySelector('.nav-item[data-command="gallery"]');
+            if (galleryNavItem) {
+                this.updateActiveNav(galleryNavItem);
+            }
+        }
+
         this.setupWaybar();
         this.setupAnimatedASCII();
         this.setupSystemMonitor();
@@ -94,12 +107,7 @@ class ArchPortfolio {
         this.setupArcade();
         await this.loadAllData();
 
-        // Check for direct link / auto-open pane flag or query parameter
-        const urlParams = new URLSearchParams(window.location.search);
-        const queryOpen = urlParams.get('open');
-        const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
-
-        if (initialPane && initialPane.toLowerCase() === 'gallery') {
+        if (isGalleryDeepLink) {
             const allowedCategories = ['fashion', 'character', 'landscape', 'video'];
             const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
             this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
