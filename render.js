@@ -466,7 +466,7 @@ function renderSection(sectionType, data) {
             const portfolio = (typeof window !== 'undefined') ? window.portfolio : null;
             const currentCategory = (portfolio && portfolio.galleryFilterCategory) ? portfolio.galleryFilterCategory : 'all';
             const selectedTags = (portfolio && portfolio.gallerySelectedTags) ? Array.from(portfolio.gallerySelectedTags) : [];
-            const currentSort = (portfolio && portfolio.gallerySortOption) ? portfolio.gallerySortOption : 'date-desc';
+            const currentSort = (portfolio && portfolio.gallerySortOption) ? portfolio.gallerySortOption : 'featured-first';
             const promptRevealMode = portfolio ? !!portfolio.promptRevealMode : true;
             const visibleCount = (portfolio && portfolio.galleryVisibleCount) ? portfolio.galleryVisibleCount : 12;
 
@@ -559,8 +559,8 @@ function renderSection(sectionType, data) {
                                             class="gallery-sort-select" 
                                             aria-label="Sort gallery items"
                                             onchange="window.portfolio && window.portfolio.setGallerySort(this.value)">
-                                        <option value="date-desc" ${currentSort === 'date-desc' ? 'selected' : ''}>Date (Newest)</option>
                                         <option value="featured-first" ${currentSort === 'featured-first' ? 'selected' : ''}>Featured first</option>
+                                        <option value="date-desc" ${currentSort === 'date-desc' ? 'selected' : ''}>Date (Newest)</option>
                                         <option value="date-asc" ${currentSort === 'date-asc' ? 'selected' : ''}>Date (Oldest)</option>
                                         <option value="title-asc" ${currentSort === 'title-asc' ? 'selected' : ''}>Title (A-Z)</option>
                                     </select>

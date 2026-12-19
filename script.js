@@ -24,7 +24,7 @@ class ArchPortfolio {
         // Gallery Filter, Sort & Guess mode state
         this.galleryFilterCategory = 'all';
         this.gallerySelectedTags = new Set();
-        this.gallerySortOption = 'date-desc';
+        this.gallerySortOption = 'featured-first';
         this.promptRevealMode = true;
         this.galleryPageSize = 12;
         this.galleryVisibleCount = 12;
@@ -1609,7 +1609,7 @@ ACHIEVEMENTS
     }
 
     setGallerySort(sortOption) {
-        this.gallerySortOption = sortOption || 'date-desc';
+        this.gallerySortOption = sortOption || 'featured-first';
         this.galleryVisibleCount = this.galleryPageSize;
         this.updateGalleryDisplay();
     }
