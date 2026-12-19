@@ -2647,12 +2647,27 @@ ntent Styling */
     }
 }
 
-@media (max-width: 400px) {
+@media (max-width: 480px) {
 
-    /* On narrow phone viewports (<400px), drop CPU indicator to keep WiFi, Battery, Clock, and Workspaces un-clipped */
-    .sys-item:nth-child(1) {
+    /* Hide simulated CPU, RAM/disk, and WiFi indicators so Workspaces, Clock, and Battery fit cleanly without clipping down to 375px */
+    .sys-item:nth-child(1),
+    .sys-item:nth-child(2),
+    .sys-item:nth-child(3) {
         display: none;
     }
+
+    .waybar-right {
+        flex-shrink: 0;
+        overflow: visible;
+    }
+
+    .system-info {
+        gap: 0;
+        overflow: visible;
+    }
+}
+
+@media (max-width: 400px) {
 
     .gallery-grid {
         grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) !important;
