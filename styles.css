@@ -2493,14 +2493,14 @@ ntent Styling */
         overflow-y: visible !important;
     }
 
-    /* Stack order below waybar */
-    #nav-terminal {
+    /* Stack order below waybar: owner content first, compact nav right below */
+    #portfolio-window {
         order: 1;
+        min-height: 280px;
     }
 
-    #portfolio-window {
+    #nav-terminal {
         order: 2;
-        min-height: 320px;
     }
 
     #ascii-viz {
@@ -2529,37 +2529,48 @@ ntent Styling */
         text-overflow: ellipsis;
     }
 
+    #nav-terminal .window-content {
+        padding: 8px;
+    }
+
     .nav-menu {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 8px;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        gap: 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        padding-bottom: 4px;
     }
 
     .nav-item {
+        flex: 0 0 auto;
         min-height: 44px;
         padding: 10px 12px;
         font-size: 12px;
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
         border-radius: 4px;
+        border: 1px solid var(--border-color);
+        background: rgba(255, 255, 255, 0.02);
         touch-action: manipulation;
         box-sizing: border-box;
         white-space: nowrap;
-        overflow: hidden;
+    }
+
+    .nav-item.active {
+        border-color: var(--accent-blue);
+        border-left: 3px solid var(--accent-blue);
     }
 
     .nav-prompt,
-    .nav-cmd {
+    .nav-cmd,
+    .nav-file {
         flex-shrink: 0;
         white-space: nowrap;
-    }
-
-    .nav-file {
-        flex-shrink: 1;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     /* Content & Interactive Elements Touch Targets */
@@ -2627,11 +2638,6 @@ ntent Styling */
     /* Drop lower-priority disk/memory usage indicator first */
     .sys-item:nth-child(2) {
         display: none;
-    }
-
-    /* Single column navigation menu on mobile phone viewports so long commands like 'experience.log' and 'ls -la projects/' fit with ample space and never wrap/truncate */
-    .nav-menu {
-        grid-template-columns: 1fr;
     }
 }
 
