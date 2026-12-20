@@ -417,26 +417,63 @@ function renderSection(sectionType, data) {
             `;
 
         case 'contact': {
-            const resolvedLinks = (Array.isArray(data.social_links) ? data.social_links : []).map(link => {
-                if (link.icon === 'mail' && data.email) {
-                    return {
-                        ...link,
-                        value: data.email,
-                        url: `mailto:${data.email}`
-                    };
-                }
-                if (link.icon === 'linkedin' && link.url) {
-                    try {
-                        const match = new URL(link.url).pathname.match(/^\/in\/([^/]+)/);
-                        if (match && match[1]) {
-                            return { ...link, value: `in/${match[1]}` };
+            const resolvedLinks = (Array.isArray(data.social_links) ? data.social_links : [])
+                .filter(link => !(link.type === 'booking' && (!link.url || !/^https?:\/\//i.test(link.url))))
+                .map(link => {
+                    if (link.type === 'booking') {
+                        let fallbackValue = link.value;
+                        if (!fallbackValue && link.url) {
+                            try {
+                                fallbackValue = new URL(link.url).hostname.replace(/^www\./, '');
+                            } catch {
+                                fallbackValue = link.url;
+                            }
                         }
+                        return {
+                            ...link,
+                            icon: link.icon || 'calendar',
+                            label: link.label || 'Book a call',
+                            value: fallbackValue,
+                            target: link.target || '_blank'
+                        };
+                    }
+                    if (link.icon === 'mail' && data.email) {
+                        return {
+                            ...link,
+                            value: data.email,
+                            url: `mailto:${data.email}`
+                        };
+                    }
+                    if (link.icon === 'linkedin' && link.url) {
+                        try {
+                            const match = new URL(link.url).pathname.match(/^\/in\/([^/]+)/);
+                            if (match && match[1]) {
+                                return { ...link, value: `in/${match[1]}` };
+                            }
+                        } catch {
+                            // Fall back to existing value if URL is malformed
+                        }
+                    }
+                    return link;
+                });
+
+            if (data.booking && data.booking.url && /^https?:\/\//i.test(data.booking.url)) {
+                let bookingValue = data.booking.value;
+                if (!bookingValue) {
+                    try {
+                        bookingValue = new URL(data.booking.url).hostname.replace(/^www\./, '');
                     } catch {
-                        // Fall back to existing value if URL is malformed
+                        bookingValue = data.booking.url;
                     }
                 }
-                return link;
-            });
+                resolvedLinks.push({
+                    icon: data.booking.icon || 'calendar',
+                    label: data.booking.label || 'Book a call',
+                    value: bookingValue,
+                    url: data.booking.url,
+                    target: data.booking.target || '_blank'
+                });
+            }
             return `
                 <h2 class="section-title"># Contact Information</h2>
                 <div class="terminal-text" style="margin-top: 16px;">
