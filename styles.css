@@ -1831,8 +1831,21 @@ body::after {
 .gallery-meta {
     display: flex;
     justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 6px;
     font-size: 10px;
     color: var(--text-secondary);
+}
+
+.gallery-tool {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.gallery-date {
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .gallery-tags {
