@@ -178,6 +178,11 @@ function renderCard(item, type) {
                         ? `View case study: ${item.title} (${item.media.length} views)`
                         : `View details for ${item.title}`));
 
+            const thumbPosToken = '(?:left|center|right|top|bottom|(?:100|[1-9]?\\d)(?:\\.\\d+)?%)';
+            const thumbPosRegex = new RegExp(`^${thumbPosToken}(?:\\s+${thumbPosToken})?$`, 'i');
+            const rawThumbPos = typeof item.thumbPosition === 'string' ? item.thumbPosition.trim() : '';
+            const thumbPosStyle = thumbPosRegex.test(rawThumbPos) ? ` style="object-position: ${rawThumbPos};"` : '';
+
             return `
                 <article class="gallery-card${item.featured ? ' is-featured' : ''}${isVideo ? ' is-video-item' : ''}${isCaseStudy ? ' is-case-study' : ''}" 
                          data-id="${item.id}" 
@@ -197,7 +202,7 @@ function renderCard(item, type) {
                              decoding="async"
                              width="400" 
                              height="300" 
-                             class="gallery-thumb"
+                             class="gallery-thumb"${thumbPosStyle}
                              onload="this.classList.add('loaded'); if (this.parentElement) this.parentElement.parentElement ? this.parentElement.classList.remove('skeleton-loading') : null;"
                              onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex'; if (this.parentElement) this.parentElement.classList.remove('skeleton-loading');">
                         <div class="gallery-fallback" style="display: none;" role="img" aria-label="Image failed to load: ${item.title}">
