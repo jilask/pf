@@ -98,6 +98,12 @@ class ArchPortfolio {
             }
         }
 
+        // Hide devlog nav item during load until posts manifest confirms >= 2 entries
+        const devlogNavItem = document.querySelector('.nav-item[data-command="devlog"]');
+        if (devlogNavItem) {
+            devlogNavItem.hidden = true;
+        }
+
         this.setupWaybar();
         this.setupAnimatedASCII();
         this.setupSystemMonitor();
@@ -106,6 +112,11 @@ class ArchPortfolio {
         this.setupGalleryLightbox();
         this.setupArcade();
         await this.loadAllData();
+
+        if (devlogNavItem) {
+            const posts = this.data && this.data.posts;
+            devlogNavItem.hidden = !Array.isArray(posts) || posts.length < 2;
+        }
 
         if (isGalleryDeepLink) {
             const allowedCategories = ['fashion', 'character', 'landscape', 'video'];

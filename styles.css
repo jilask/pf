@@ -440,6 +440,10 @@ body::after {
     border-left: 3px solid var(--accent-blue);
 }
 
+.nav-item[hidden] {
+    display: none;
+}
+
 .nav-prompt {
     color: var(--accent-blue);
     font-weight: 600;
