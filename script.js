@@ -1656,10 +1656,18 @@ class ArchPortfolio {
         const email = this.data && this.data.contact && this.data.contact.email;
         if (!email) return;
 
-        try {
-            if (navigator.clipboard && window.isSecureContext) {
+        let copied = false;
+        if (navigator.clipboard && window.isSecureContext) {
+            try {
                 await navigator.clipboard.writeText(email);
-            } else {
+                copied = true;
+            } catch {
+                // Fall back to execCommand below when clipboard permission is denied
+            }
+        }
+
+        if (!copied) {
+            try {
                 const textArea = document.createElement('textarea');
                 textArea.value = email;
                 textArea.style.position = 'fixed';
@@ -1668,30 +1676,31 @@ class ArchPortfolio {
                 document.body.appendChild(textArea);
                 textArea.focus();
                 textArea.select();
-                document.execCommand('copy');
+                copied = document.execCommand('copy');
                 document.body.removeChild(textArea);
+            } catch (err) {
+                console.error('Failed to copy email:', err);
             }
+        }
 
-            const statusEl = document.getElementById('copy-email-status');
-            if (statusEl) {
-                statusEl.textContent = 'Email copied to clipboard';
-            }
+        if (!copied) return;
 
-            if (btnEl) {
-                const originalHtml = btnEl.innerHTML;
-                btnEl.classList.add('copied');
-                btnEl.innerHTML = `<span class="copy-icon" aria-hidden="true">${renderIcon('check')}</span> <span class="copy-btn-text">Copied</span>`;
-                btnEl.setAttribute('aria-label', 'Email address copied to clipboard');
-                clearTimeout(this._copyEmailTimer);
-                this._copyEmailTimer = setTimeout(() => {
-                    btnEl.classList.remove('copied');
-                    btnEl.innerHTML = originalHtml;
-                    btnEl.setAttribute('aria-label', 'Copy email address to clipboard');
-                    if (statusEl) statusEl.textContent = '';
-                }, 2000);
-            }
-        } catch (err) {
-            console.error('Failed to copy email:', err);
+        const statusEl = document.getElementById('copy-email-status');
+        if (statusEl) {
+            statusEl.textContent = 'Email copied to clipboard';
+        }
+
+        if (btnEl) {
+            btnEl.classList.add('copied');
+            btnEl.innerHTML = `<span class="copy-icon" aria-hidden="true">${renderIcon('check')}</span> <span class="copy-btn-text">Copied</span>`;
+            btnEl.setAttribute('aria-label', 'Email address copied to clipboard');
+            clearTimeout(this._copyEmailTimer);
+            this._copyEmailTimer = setTimeout(() => {
+                btnEl.classList.remove('copied');
+                btnEl.innerHTML = `<span class="copy-icon" aria-hidden="true">${renderIcon('copy')}</span> <span class="copy-btn-text">Copy email</span>`;
+                btnEl.setAttribute('aria-label', 'Copy email address to clipboard');
+                if (statusEl) statusEl.textContent = '';
+            }, 2000);
         }
     }
 
