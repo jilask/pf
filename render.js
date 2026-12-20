@@ -425,6 +425,16 @@ function renderSection(sectionType, data) {
                         url: `mailto:${data.email}`
                     };
                 }
+                if (link.icon === 'linkedin' && link.url) {
+                    try {
+                        const match = new URL(link.url).pathname.match(/^\/in\/([^/]+)/);
+                        if (match && match[1]) {
+                            return { ...link, value: `in/${match[1]}` };
+                        }
+                    } catch {
+                        // Fall back to existing value if URL is malformed
+                    }
+                }
                 return link;
             });
             return `
