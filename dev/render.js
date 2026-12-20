@@ -88,14 +88,16 @@ function renderCard(item, type) {
                 </div>
             `;
 
-        case 'contact_link':
+        case 'contact_link': {
+            const relAttr = item.target === '_blank' ? ' rel="noopener noreferrer"' : '';
             return `
-                <a href="${item.url}"${item.target ? ` target="${item.target}"` : ''} class="contact-item" aria-label="${item.label}: ${item.value}">
+                <a href="${item.url}"${item.target ? ` target="${item.target}"` : ''}${relAttr} class="contact-item" aria-label="${item.label}: ${item.value}">
                     <div class="contact-icon" aria-hidden="true">${item.icon ? renderIcon(item.icon) : ''}</div>
                     <div class="contact-label">${item.label}</div>
                     <div class="contact-value">${item.value}</div>
                 </a>
             `;
+        }
 
         case 'status_tag':
             return `<span style="background: ${item.bg}; padding: 4px 12px; border-radius: 12px; font-size: 10px; color: ${item.color}; border: 1px solid ${item.color};">${item.text}</span>`;
@@ -414,7 +416,64 @@ function renderSection(sectionType, data) {
                 </div>
             `;
 
-        case 'contact':
+        case 'contact': {
+            const resolvedLinks = (Array.isArray(data.social_links) ? data.social_links : [])
+                .filter(link => !(link.type === 'booking' && (!link.url || !/^https?:\/\//i.test(link.url))))
+                .map(link => {
+                    if (link.type === 'booking') {
+                        let fallbackValue = link.value;
+                        if (!fallbackValue && link.url) {
+                            try {
+                                fallbackValue = new URL(link.url).hostname.replace(/^www\./, '');
+                            } catch {
+                                fallbackValue = link.url;
+                            }
+                        }
+                        return {
+                            ...link,
+                            icon: link.icon || 'calendar',
+                            label: link.label || 'Book a call',
+                            value: fallbackValue,
+                            target: link.target || '_blank'
+                        };
+                    }
+                    if (link.icon === 'mail' && data.email) {
+                        return {
+                            ...link,
+                            value: data.email,
+                            url: `mailto:${data.email}`
+                        };
+                    }
+                    if (link.icon === 'linkedin' && link.url) {
+                        try {
+                            const match = new URL(link.url).pathname.match(/^\/in\/([^/]+)/);
+                            if (match && match[1]) {
+                                return { ...link, value: `in/${match[1]}` };
+                            }
+                        } catch {
+                            // Fall back to existing value if URL is malformed
+                        }
+                    }
+                    return link;
+                });
+
+            if (data.booking && data.booking.url && /^https?:\/\//i.test(data.booking.url)) {
+                let bookingValue = data.booking.value;
+                if (!bookingValue) {
+                    try {
+                        bookingValue = new URL(data.booking.url).hostname.replace(/^www\./, '');
+                    } catch {
+                        bookingValue = data.booking.url;
+                    }
+                }
+                resolvedLinks.push({
+                    icon: data.booking.icon || 'calendar',
+                    label: data.booking.label || 'Book a call',
+                    value: bookingValue,
+                    url: data.booking.url,
+                    target: data.booking.target || '_blank'
+                });
+            }
             return `
                 <h2 class="section-title"># Contact Information</h2>
                 <div class="terminal-text" style="margin-top: 16px;">
@@ -424,11 +483,14 @@ function renderSection(sectionType, data) {
                     
                     <div style="margin: 12px 0; padding: 12px; background: rgba(255, 255, 255, 0.03); border-radius: 6px; font-family: 'Fira Code', monospace; font-size: 11px;">
                         <div style="color: var(--text-secondary);"># Contact Details</div>
-                        <div style="margin: 8px 0;">
-                            <span style="color: var(--accent-cyan);">EMAIL:</span> <span style="color: var(--accent-green);">${data.email}</span>
-                        </div>
-                        <div style="margin: 8px 0;">
-                            <span style="color: var(--accent-cyan);">PHONE:</span> <span style="color: var(--accent-green);">${data.phone}</span>
+                        <div class="contact-email-row" style="margin: 8px 0;">
+                            <span style="color: var(--accent-cyan);">EMAIL:</span>
+                            <a href="mailto:${data.email}" class="contact-email-link">${data.email}</a>
+                            <button type="button" class="copy-email-btn" onclick="window.portfolio && window.portfolio.copyEmail(this)" aria-label="Copy email address to clipboard">
+                                <span class="copy-icon" aria-hidden="true">${renderIcon('copy')}</span>
+                                <span class="copy-btn-text">Copy email</span>
+                            </button>
+                            <span id="copy-email-status" class="sr-only" aria-live="polite" aria-atomic="true"></span>
                         </div>
                         <div style="margin: 8px 0;">
                             <span style="color: var(--accent-cyan);">LOCATION:</span> <span style="color: var(--accent-green);">${data.location}</span>
@@ -443,7 +505,7 @@ function renderSection(sectionType, data) {
                     </div>
                     
                     <div class="contact-grid" style="margin-top: 12px;">
-                        ${data.social_links.map(link => renderCard(link, 'contact_link')).join('')}
+                        ${resolvedLinks.map(link => renderCard(link, 'contact_link')).join('')}
                     </div>
                     
                     <div class="command-output" style="margin-top: 16px;">
@@ -460,6 +522,7 @@ function renderSection(sectionType, data) {
                     </div>
                 </div>
             `;
+        }
 
         case 'gallery': {
             const allItems = Array.isArray(data) ? data : (data && data.items ? data.items : []);
