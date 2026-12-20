@@ -3,7 +3,7 @@
 - **Audit date:** 2026-12-20
 - **Branch:** `chore/ux-visual-qa-sweep` (branched from `dev` at `6e8c907`)
 - **Scope:** Report only — no source files modified. Only `docs/ux-visual-qa-report.md` is committed.
-- **Screenshots directory (outside repo):** `/home/mintu/pf-ux-qa/` (42 PNGs + `metrics.json`, headless Google Chrome `159.0.8154.112`, plain static server `http://127.0.0.1:8770`).
+- **Screenshots directory (outside repo):** `/home/mintu/pf-ux-qa/` (41 PNGs + `metrics.json`, headless Google Chrome `159.0.8154.112`, plain static server `http://127.0.0.1:8770`). *(Note: automated capture did not trigger game-over screens for the 3 arcade games, `arcade-gradient-start.png` re-captured `Token Stacker`, and `lightbox-video-open-prompt-1440x900.png` fired before `windswept`'s lightbox finished opening; those states are noted where relevant.)*
 - **Evidence legend:**
   - **OBSERVED** — directly visible in a captured screenshot or measured via DOM/CDP.
   - **LIKELY** — expert UX judgment about how a first-time visitor would interpret or react to what was observed (not real user testing).
@@ -149,7 +149,7 @@
 - **B6 — Gallery thumbnails crop heads off portrait fashion photos on tablet/narrow cards**
   - *Viewport / Pane:* `768x1024`, `375x667` — `/gallery/`
   - *Screenshots:* `gallery-768x1024.png`, `gallery-375x667.png`
-  - *Experience:* *OBSERVED* — `object-fit: cover` inside a landscape `4:3` box chops off the model's head in `Amber Wrap Dress` and `Emerald Statement Jumpsuit` (Wait — `gallery-fashion-1440x900.png` also shows full flatlay/cover vs `cover` zoom depending on viewport; on `768x1024` heads are visibly cut off!).
+  - *Experience:* *OBSERVED* — `object-fit: cover` inside a landscape `4:3` box chops off the model's head in `Amber Wrap Dress` and `Emerald Statement Jumpsuit` on `768x1024` (and clips tops on `375x667`).
   - *Why:* Missing `object-position: top center` or matched aspect ratio (`aspect-ratio: 4/5` or `object-fit: contain` for garments).
   - *Fix (terminal-preserving):* Set `object-position: top center` (or `object-fit: contain` with dark card background for `.is-case-study` fashion cards) so garments and faces are never decapitated.
   - *Effort:* **S**
