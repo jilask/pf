@@ -428,9 +428,6 @@ function renderSection(sectionType, data) {
                             <span style="color: var(--accent-cyan);">EMAIL:</span> <span style="color: var(--accent-green);">${data.email}</span>
                         </div>
                         <div style="margin: 8px 0;">
-                            <span style="color: var(--accent-cyan);">PHONE:</span> <span style="color: var(--accent-green);">${data.phone}</span>
-                        </div>
-                        <div style="margin: 8px 0;">
                             <span style="color: var(--accent-cyan);">LOCATION:</span> <span style="color: var(--accent-green);">${data.location}</span>
                         </div>
                         <div style="margin: 8px 0;">
