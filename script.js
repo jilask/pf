@@ -1652,6 +1652,49 @@ class ArchPortfolio {
         }
     }
 
+    async copyEmail(btnEl) {
+        const email = this.data && this.data.contact && this.data.contact.email;
+        if (!email) return;
+
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(email);
+            } else {
+                const textArea = document.createElement('textarea');
+                textArea.value = email;
+                textArea.style.position = 'fixed';
+                textArea.style.left = '-999999px';
+                textArea.style.top = '-999999px';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+            }
+
+            const statusEl = document.getElementById('copy-email-status');
+            if (statusEl) {
+                statusEl.textContent = 'Email copied to clipboard';
+            }
+
+            if (btnEl) {
+                const originalHtml = btnEl.innerHTML;
+                btnEl.classList.add('copied');
+                btnEl.innerHTML = `<span class="copy-icon" aria-hidden="true">${renderIcon('check')}</span> <span class="copy-btn-text">Copied</span>`;
+                btnEl.setAttribute('aria-label', 'Email address copied to clipboard');
+                clearTimeout(this._copyEmailTimer);
+                this._copyEmailTimer = setTimeout(() => {
+                    btnEl.classList.remove('copied');
+                    btnEl.innerHTML = originalHtml;
+                    btnEl.setAttribute('aria-label', 'Copy email address to clipboard');
+                    if (statusEl) statusEl.textContent = '';
+                }, 2000);
+            }
+        } catch (err) {
+            console.error('Failed to copy email:', err);
+        }
+    }
+
     async copyCurrentPrompt(btnEl) {
         if (!this.lightboxItems || !this.lightboxItems[this.currentLightboxIndex]) return;
         const item = this.lightboxItems[this.currentLightboxIndex];
