@@ -6,7 +6,7 @@
  * @param {string} type - Card/item type ('project', 'experience', 'achievement', 'metric', 'skill_bar', 'contact_link', 'status_tag', 'tech_tag')
  * @returns {string} HTML markup string
  */
-function renderCard(item, type) {
+function renderCard(item, type, index = -1) {
     switch (type) {
         case 'project':
             return `
@@ -183,6 +183,9 @@ function renderCard(item, type) {
             const rawThumbPos = typeof item.thumbPosition === 'string' ? item.thumbPosition.trim() : '';
             const thumbPosStyle = thumbPosRegex.test(rawThumbPos) ? ` style="object-position: ${rawThumbPos};"` : '';
 
+            const loadingAttr = (index >= 0 && index < 4) ? 'loading="eager"' : 'loading="lazy"';
+            const fetchPriorityAttr = (index >= 0 && index < 2) ? ' fetchpriority="high"' : '';
+
             return `
                 <article class="gallery-card${item.featured ? ' is-featured' : ''}${isVideo ? ' is-video-item' : ''}${isCaseStudy ? ' is-case-study' : ''}" 
                          data-id="${item.id}" 
@@ -198,7 +201,7 @@ function renderCard(item, type) {
                              ${srcsetAttr}
                              ${sizesAttr}
                              alt="${altText}" 
-                             loading="lazy" 
+                             ${loadingAttr}${fetchPriorityAttr}
                              decoding="async"
                              width="400" 
                              height="300" 
@@ -868,11 +871,11 @@ function renderGallery(items, containerEl, emptyStateOptions) {
                 const newCardElements = [];
                 const tempContainer = document.createElement('div');
 
-                list.forEach(item => {
+                list.forEach((item, idx) => {
                     if (cardMap.has(item.id)) {
                         newCardElements.push(cardMap.get(item.id));
                     } else {
-                        tempContainer.innerHTML = renderCard(item, 'gallery_item');
+                        tempContainer.innerHTML = renderCard(item, 'gallery_item', idx);
                         const newCard = tempContainer.firstElementChild;
                         if (newCard) newCardElements.push(newCard);
                     }
@@ -886,14 +889,14 @@ function renderGallery(items, containerEl, emptyStateOptions) {
                 }
                 return '';
             } else {
-                gridHtml = list.map(item => renderCard(item, 'gallery_item')).join('');
+                gridHtml = list.map((item, idx) => renderCard(item, 'gallery_item', idx)).join('');
                 target.innerHTML = gridHtml;
                 return gridHtml;
             }
         }
     }
 
-    gridHtml = list.map(item => renderCard(item, 'gallery_item')).join('');
+    gridHtml = list.map((item, idx) => renderCard(item, 'gallery_item', idx)).join('');
     return gridHtml;
 }
 
