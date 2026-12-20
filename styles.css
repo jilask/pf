@@ -1791,7 +1791,7 @@ body::after {
 .gallery-category-badge {
     padding: 2px 6px;
     border-radius: 3px;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 600;
     white-space: nowrap;
     text-transform: uppercase;
@@ -1856,7 +1856,7 @@ body::after {
 }
 
 .gallery-tag {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--text-dim);
     background: rgba(255, 255, 255, 0.05);
     padding: 1px 5px;
@@ -1873,7 +1873,7 @@ body::after {
     border: 1px solid var(--accent-orange);
     padding: 2px 6px;
     border-radius: 3px;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.5px;
     z-index: 3;
