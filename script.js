@@ -24,7 +24,7 @@ class ArchPortfolio {
         // Gallery Filter, Sort & Guess mode state
         this.galleryFilterCategory = 'all';
         this.gallerySelectedTags = new Set();
-        this.gallerySortOption = 'date-desc';
+        this.gallerySortOption = 'featured-first';
         this.promptRevealMode = true;
         this.galleryPageSize = 12;
         this.galleryVisibleCount = 12;
@@ -85,6 +85,19 @@ class ArchPortfolio {
     }
 
     async init() {
+        // Resolve initial pane synchronously before async data fetch to avoid stale nav highlight flash
+        const urlParams = new URLSearchParams(window.location.search);
+        const queryOpen = urlParams.get('open');
+        const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
+        const isGalleryDeepLink = Boolean(initialPane && initialPane.toLowerCase() === 'gallery');
+
+        if (isGalleryDeepLink) {
+            const galleryNavItem = document.querySelector('.nav-item[data-command="gallery"]');
+            if (galleryNavItem) {
+                this.updateActiveNav(galleryNavItem);
+            }
+        }
+
         this.setupWaybar();
         this.setupAnimatedASCII();
         this.setupSystemMonitor();
@@ -94,13 +107,11 @@ class ArchPortfolio {
         this.setupArcade();
         await this.loadAllData();
 
-        // Check for direct link / auto-open pane flag or query parameter
-        const urlParams = new URLSearchParams(window.location.search);
-        const queryOpen = urlParams.get('open');
-        const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
-
-        if (initialPane && initialPane.toLowerCase() === 'gallery') {
-            this.navigateToSection('gallery');
+        if (isGalleryDeepLink) {
+            const allowedCategories = ['fashion', 'character', 'landscape', 'video'];
+            const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
+            this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
+            this.navigateToSection('gallery', true);
         } else {
             this.loadSection('about');
         }
@@ -757,17 +768,17 @@ class ArchPortfolio {
         setInterval(() => this.updateSystemInfo(), 5000);
     }
 
-    navigateToSection(command) {
+    navigateToSection(command, immediate = false) {
         const navItem = document.querySelector(`.nav-item[data-command="${command}"]`);
         const targetWorkspace = command === 'gallery' ? 3 : 2;
 
-        this.switchWorkspace(targetWorkspace);
-        this.executeCommand(command);
+        this.switchWorkspace(targetWorkspace, immediate);
+        this.executeCommand(command, immediate);
         if (navItem) {
             this.updateActiveNav(navItem);
         }
 
-        if (window.innerWidth < 768) {
+        if (!immediate && window.innerWidth < 768) {
             const targetWindow = document.getElementById('portfolio-window');
             if (targetWindow) {
                 targetWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -797,7 +808,7 @@ class ArchPortfolio {
         });
     }
 
-    switchWorkspace(index) {
+    switchWorkspace(index, immediate = false) {
         if (typeof this.recordNavigationForAiCore === 'function') {
             this.recordNavigationForAiCore();
         }
@@ -816,7 +827,7 @@ class ArchPortfolio {
         const grid = document.getElementById('window-grid');
         const isReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        if (isReducedMotion) {
+        if (immediate || isReducedMotion) {
             this.applyWorkspaceLayout(index);
             return;
         }
@@ -1103,12 +1114,14 @@ class ArchPortfolio {
         activeItem.setAttribute('aria-selected', 'true');
     }
 
-    executeCommand(command) {
+    executeCommand(command, immediate = false) {
         if (this.currentTypeInterval) {
             clearInterval(this.currentTypeInterval);
+            this.currentTypeInterval = null;
         }
         if (this.currentLoadTimeout) {
             clearTimeout(this.currentLoadTimeout);
+            this.currentLoadTimeout = null;
         }
 
         // Restore main portfolio window if closed
@@ -1123,13 +1136,17 @@ class ArchPortfolio {
             mainWindow.style.borderColor = 'var(--border-active)';
         }
 
-        this.typeCommand(command);
+        this.typeCommand(command, immediate);
+        if (immediate) {
+            this.loadSection(command);
+            return;
+        }
         this.currentLoadTimeout = setTimeout(() => {
             this.loadSection(command);
         }, 200);
     }
 
-    typeCommand(command) {
+    typeCommand(command, immediate = false) {
         const commandElement = document.getElementById('typed-command');
         const commands = {
             'about': 'cat about.md',
@@ -1145,7 +1162,7 @@ class ArchPortfolio {
         const fullCommand = commands[command] || command;
         commandElement.textContent = '';
 
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (immediate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
             commandElement.textContent = fullCommand;
             return;
         }
@@ -1603,7 +1620,7 @@ ACHIEVEMENTS
     }
 
     setGallerySort(sortOption) {
-        this.gallerySortOption = sortOption || 'date-desc';
+        this.gallerySortOption = sortOption || 'featured-first';
         this.galleryVisibleCount = this.galleryPageSize;
         this.updateGalleryDisplay();
     }
