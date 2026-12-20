@@ -100,4 +100,7 @@ This compiles all assets into the `dist/` directory.
 
 ## 📄 License
 
-Distributed under the MIT License. See `LICENSE` for more information.
+- **Source code & layout template:** Distributed under the MIT License.
+- **Personal content & media (`assets/`, `data/`, `content/`):** All Rights Reserved by AliJ A. Shaikh — not covered by the MIT License.
+
+See [LICENSE](LICENSE) for full terms.
