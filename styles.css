@@ -307,6 +307,7 @@ body::after {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 0 12px;
     border-bottom: 1px solid var(--accent-purple);
     font-size: 14px;
@@ -317,6 +318,7 @@ body::after {
 .window-controls {
     display: flex;
     gap: 6px;
+    flex-shrink: 0;
 }
 
 .control {
@@ -372,6 +374,10 @@ body::after {
     color: var(--text-primary);
     font-weight: 600;
     text-shadow: 0 0 3px rgba(57, 255, 20, 0.4);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .window-content {
@@ -2417,27 +2423,26 @@ ntent Styling */
 
 @media (max-width: 1200px) {
     #window-grid {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto auto 1fr auto;
+        grid-template-columns: minmax(240px, 300px) 1fr;
+        grid-template-rows: 1fr 1fr;
     }
 
     .window-pane.main-window {
-        grid-row: 3;
-        grid-column: 1;
+        grid-row: 1 / -1;
+        grid-column: 2;
     }
 
     #ascii-viz {
         grid-row: 1;
-    }
-
-    #system-monitor {
-        grid-row: 2;
+        grid-column: 1;
     }
 
     #nav-terminal {
-        grid-row: 4;
+        grid-row: 2;
+        grid-column: 1;
     }
 
+    #system-monitor,
     #system-metrics {
         display: none;
     }
