@@ -566,6 +566,9 @@ function renderSection(sectionType, data) {
             const allTags = Array.from(tagSet);
 
             const hasActiveFilters = currentCategory !== 'all' || selectedTags.length > 0;
+            const isNonDefaultSort = currentSort && currentSort !== 'featured-first';
+            const activeExtraCount = selectedTags.length + (isNonDefaultSort ? 1 : 0);
+            const filtersOpen = Boolean(portfolio && portfolio.galleryMobileFiltersOpen);
             let filterDetails = '';
             if (hasActiveFilters) {
                 const parts = [];
@@ -626,6 +629,25 @@ function renderSection(sectionType, data) {
                                 </button>
                             </div>
 
+                            <!-- Mobile Filters Toggle Row (hidden >= 768px) -->
+                            <div class="gallery-mobile-filters-toggle-row">
+                                <button type="button"
+                                        id="gallery-mobile-filters-toggle"
+                                        class="gallery-mobile-filters-toggle ${filtersOpen ? 'is-open' : ''}"
+                                        aria-expanded="${filtersOpen ? 'true' : 'false'}"
+                                        aria-controls="gallery-extra-filters-panel"
+                                        onclick="window.portfolio && window.portfolio.toggleMobileGalleryFilters()">
+                                    <span class="mobile-filters-toggle-label">[ FILTERS ${filtersOpen ? '-' : '+'} ]</span>
+                                </button>
+                                <span id="gallery-mobile-filters-summary"
+                                      class="gallery-mobile-filters-summary"
+                                      ${!filtersOpen && activeExtraCount > 0 ? '' : 'hidden'}>${activeExtraCount} active</span>
+                            </div>
+                        </div>
+
+                        <!-- Collapsible Extra Controls Panel (display: contents on >= 768px) -->
+                        <div id="gallery-extra-filters-panel"
+                             class="gallery-extra-filters-panel ${filtersOpen ? 'is-open' : ''}">
                             <!-- Right Controls: Sort & Prompt Reveal Toggle -->
                             <div class="gallery-controls-right">
                                 <!-- Sort Dropdown -->
@@ -659,32 +681,32 @@ function renderSection(sectionType, data) {
                                 </div>
                                 ` : ''}
                             </div>
-                        </div>
 
-                        <!-- Tag Filter Chips Row -->
-                        <div class="gallery-tags-filter-bar" role="group" aria-label="Filter by tags">
-                            <span class="controls-section-label"><span class="terminal-prompt-char">&gt;</span> TAGS:</span>
-                            <div class="gallery-tags-list">
-                                ${allTags.map(tag => {
-                                    const isSelected = selectedTags.includes(tag);
-                                    return `
-                                        <button type="button" 
-                                                class="gallery-tag-chip ${isSelected ? 'active' : ''}" 
-                                                data-tag="${tag}" 
-                                                aria-pressed="${isSelected ? 'true' : 'false'}"
-                                                onclick="window.portfolio && window.portfolio.toggleGalleryTag('${tag}')">
-                                            #${tag}
-                                        </button>
-                                    `;
-                                }).join('')}
-                                <button type="button" 
-                                        id="clear-filters-btn" 
-                                        class="gallery-clear-filters-btn" 
-                                        onclick="window.portfolio && window.portfolio.resetGalleryFilters()"
-                                        style="${hasActiveFilters ? '' : 'display: none;'}"
-                                        aria-label="Clear active category and tag filters">
-                                    <span aria-hidden="true">${renderIcon('x')}</span> Clear filters
-                                </button>
+                            <!-- Tag Filter Chips Row -->
+                            <div class="gallery-tags-filter-bar" role="group" aria-label="Filter by tags">
+                                <span class="controls-section-label"><span class="terminal-prompt-char">&gt;</span> TAGS:</span>
+                                <div class="gallery-tags-list">
+                                    ${allTags.map(tag => {
+                                        const isSelected = selectedTags.includes(tag);
+                                        return `
+                                            <button type="button" 
+                                                    class="gallery-tag-chip ${isSelected ? 'active' : ''}" 
+                                                    data-tag="${tag}" 
+                                                    aria-pressed="${isSelected ? 'true' : 'false'}"
+                                                    onclick="window.portfolio && window.portfolio.toggleGalleryTag('${tag}')">
+                                                #${tag}
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                    <button type="button" 
+                                            id="clear-filters-btn" 
+                                            class="gallery-clear-filters-btn" 
+                                            onclick="window.portfolio && window.portfolio.resetGalleryFilters()"
+                                            style="${hasActiveFilters ? '' : 'display: none;'}"
+                                            aria-label="Clear active category and tag filters">
+                                        <span aria-hidden="true">${renderIcon('x')}</span> Clear filters
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>

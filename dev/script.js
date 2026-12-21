@@ -26,6 +26,7 @@ class ArchPortfolio {
         this.gallerySelectedTags = new Set();
         this.gallerySortOption = 'featured-first';
         this.promptRevealMode = false;
+        this.galleryMobileFiltersOpen = false;
         this.galleryPageSize = 12;
         this.galleryVisibleCount = 12;
         this.currentRenderedLightboxItemId = null;
@@ -1248,6 +1249,9 @@ class ArchPortfolio {
 
         requestAnimationFrame(() => {
             sectionElement.classList.add('active');
+            if (section === 'gallery') {
+                this.scrollActiveGalleryCategoryIntoView();
+            }
         });
     }
 
@@ -1540,10 +1544,20 @@ class ArchPortfolio {
         return items;
     }
 
+    scrollActiveGalleryCategoryIntoView() {
+        if (window.innerWidth >= 768) return;
+        const bar = document.querySelector('.gallery-filter-bar');
+        const activeBtn = bar ? bar.querySelector('.gallery-filter-btn.active') : null;
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+            activeBtn.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' });
+        }
+    }
+
     setGalleryCategory(category) {
         this.galleryFilterCategory = category || 'all';
         this.galleryVisibleCount = this.galleryPageSize;
         this.updateGalleryDisplay();
+        this.scrollActiveGalleryCategoryIntoView();
     }
 
     toggleGalleryTag(tag) {
@@ -1574,6 +1588,33 @@ class ArchPortfolio {
         if (checkbox && checkbox.checked !== this.promptRevealMode) {
             checkbox.checked = this.promptRevealMode;
         }
+    }
+
+    toggleMobileGalleryFilters() {
+        this.galleryMobileFiltersOpen = !this.galleryMobileFiltersOpen;
+        const toggleBtn = document.getElementById('gallery-mobile-filters-toggle');
+        const panel = document.getElementById('gallery-extra-filters-panel');
+        if (toggleBtn) {
+            toggleBtn.classList.toggle('is-open', this.galleryMobileFiltersOpen);
+            toggleBtn.setAttribute('aria-expanded', this.galleryMobileFiltersOpen ? 'true' : 'false');
+            const label = toggleBtn.querySelector('.mobile-filters-toggle-label');
+            if (label) {
+                label.textContent = `[ FILTERS ${this.galleryMobileFiltersOpen ? '-' : '+'} ]`;
+            }
+        }
+        if (panel) {
+            panel.classList.toggle('is-open', this.galleryMobileFiltersOpen);
+        }
+        this.updateMobileGalleryFiltersSummary();
+    }
+
+    updateMobileGalleryFiltersSummary() {
+        const summary = document.getElementById('gallery-mobile-filters-summary');
+        if (!summary) return;
+        const isNonDefaultSort = this.gallerySortOption && this.gallerySortOption !== 'featured-first';
+        const activeExtraCount = (this.gallerySelectedTags ? this.gallerySelectedTags.size : 0) + (isNonDefaultSort ? 1 : 0);
+        summary.textContent = `${activeExtraCount} active`;
+        summary.hidden = this.galleryMobileFiltersOpen || activeExtraCount === 0;
     }
 
     resetGalleryFilters() {
@@ -1646,6 +1687,8 @@ class ArchPortfolio {
             const hasActiveFilters = this.galleryFilterCategory !== 'all' || this.gallerySelectedTags.size > 0;
             clearBtn.style.display = hasActiveFilters ? 'inline-flex' : 'none';
         }
+
+        this.updateMobileGalleryFiltersSummary();
 
         // If lightbox modal is currently open, close it automatically to prevent desync
         const modal = document.getElementById('gallery-lightbox');
