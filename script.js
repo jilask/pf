@@ -921,7 +921,7 @@ class ArchPortfolio {
             arcadeWindow.style.gridColumn = '';
             arcadeWindow.style.gridRow = '';
             if (focusWasInArcade) {
-                const targetTab = document.querySelector(`.workspace-item[aria-label="Workspace ${index}"]`);
+                const targetTab = document.querySelector(`.workspace-item[aria-label^="Workspace ${index}"]`);
                 if (targetTab) {
                     targetTab.focus();
                 }
@@ -2462,8 +2462,8 @@ class ArchPortfolio {
                 } else {
                     // If at root arcade menu, exit back to Workspace 1
                     this.switchWorkspace(1);
-                    const targetTab = document.querySelector('.workspace-item[aria-label="Workspace 1"]') ||
-                        document.querySelector('.workspace-item[aria-label="Workspace 5"]');
+                    const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]') ||
+                        document.querySelector('.workspace-item[aria-label^="Workspace 5"]');
                     if (targetTab) {
                         targetTab.focus();
                     }
@@ -2477,7 +2477,7 @@ class ArchPortfolio {
             const handleArcadeClose = (e) => {
                 e.stopPropagation();
                 this.switchWorkspace(1);
-                const targetTab = document.querySelector('.workspace-item[aria-label="Workspace 1"]');
+                const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]');
                 if (targetTab) {
                     targetTab.focus();
                 }
