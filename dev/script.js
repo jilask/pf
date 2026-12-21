@@ -422,7 +422,7 @@ class ArchPortfolio {
                 return { frame: 2, status: "Oh hey! Click to say hello!" };
             }
             if (isBurst) {
-                return { frame: 12, status: `${renderIcon('activity')} Whoa, slow down! You're clicking way too fast for me!` };
+                return { frame: 12, status: `${renderIcon('activity')} High load: catching up...` };
             }
             if (isDormant) {
                 return { frame: 8, status: `${renderIcon('moon')} I'm nodding off for a bit... poke me if you need me!` };
@@ -790,7 +790,7 @@ class ArchPortfolio {
             this.updateActiveNav(navItem);
         }
 
-        if (!immediate && window.innerWidth < 768) {
+        if (!immediate && window.innerWidth < 1024) {
             const targetWindow = document.getElementById('portfolio-window');
             if (targetWindow) {
                 targetWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -824,7 +824,11 @@ class ArchPortfolio {
         if (typeof this.recordNavigationForAiCore === 'function') {
             this.recordNavigationForAiCore();
         }
-        if (this.currentWorkspace === index) return;
+        if (this.currentWorkspace === index) {
+            // Re-tile and restore any hidden, minimized, or maximized panes in one click
+            this.applyWorkspaceLayout(index);
+            return;
+        }
         this.currentWorkspace = index;
 
         document.querySelectorAll('.workspace-item').forEach((w, i) => {
@@ -876,7 +880,7 @@ class ArchPortfolio {
 
             if (arcadeWindow) {
                 arcadeWindow.style.display = 'flex';
-                if (window.innerWidth >= 768) {
+                if (window.innerWidth >= 1024) {
                     arcadeWindow.style.gridColumn = '1 / -1';
                     arcadeWindow.style.gridRow = '1 / -1';
                 } else {
@@ -887,7 +891,7 @@ class ArchPortfolio {
             }
 
             if (topBarTitle) {
-                topBarTitle.textContent = 'AliJ A. Shaikh - Retro Terminal Arcade (Workspace 5)';
+                topBarTitle.textContent = 'Retro Terminal Arcade';
             }
 
             this.renderArcade();
@@ -917,7 +921,7 @@ class ArchPortfolio {
             arcadeWindow.style.gridColumn = '';
             arcadeWindow.style.gridRow = '';
             if (focusWasInArcade) {
-                const targetTab = document.querySelector(`.workspace-item[aria-label="Workspace ${index}"]`);
+                const targetTab = document.querySelector(`.workspace-item[aria-label^="Workspace ${index}"]`);
                 if (targetTab) {
                     targetTab.focus();
                 }
@@ -928,8 +932,16 @@ class ArchPortfolio {
             topBarTitle.textContent = 'AliJ A. Shaikh - Portfolio';
         }
 
-        // Below 768px mobile breakpoint, allow CSS single-column stacked layout to manage display & grid properties
-        if (window.innerWidth < 768) {
+        // Restore any minimized or maximized state on standard panes when re-tiling
+        [systemMonitor, systemMetrics, asciiViz, navTerminal, mainWindow].forEach(el => {
+            if (!el) return;
+            el.classList.remove('maximized-pane');
+            const content = el.querySelector('.window-content');
+            if (content) content.style.display = '';
+        });
+
+        // Below 1024px mobile/tablet breakpoint, allow CSS single-column stacked layout to manage display & grid properties
+        if (window.innerWidth < 1024) {
             [systemMonitor, systemMetrics, asciiViz, navTerminal].forEach(el => {
                 if (el) el.style.display = '';
             });
@@ -2450,8 +2462,8 @@ class ArchPortfolio {
                 } else {
                     // If at root arcade menu, exit back to Workspace 1
                     this.switchWorkspace(1);
-                    const targetTab = document.querySelector('.workspace-item[aria-label="Workspace 1"]') ||
-                        document.querySelector('.workspace-item[aria-label="Workspace 5"]');
+                    const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]') ||
+                        document.querySelector('.workspace-item[aria-label^="Workspace 5"]');
                     if (targetTab) {
                         targetTab.focus();
                     }
@@ -2465,7 +2477,7 @@ class ArchPortfolio {
             const handleArcadeClose = (e) => {
                 e.stopPropagation();
                 this.switchWorkspace(1);
-                const targetTab = document.querySelector('.workspace-item[aria-label="Workspace 1"]');
+                const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]');
                 if (targetTab) {
                     targetTab.focus();
                 }
@@ -2838,6 +2850,11 @@ document.querySelectorAll('.window-pane').forEach(pane => {
         });
         pane.style.borderColor = 'var(--border-active)';
     });
+
+    const isEssentialPane = pane.id === 'nav-terminal' || pane.id === 'portfolio-window';
+    if (isEssentialPane) {
+        return;
+    }
 
     const closeBtn = pane.querySelector('.control.close');
     if (closeBtn) {

@@ -56,7 +56,12 @@ h6 {
 }
 
 .waybar-h1 {
-    display: inline;
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
     font-size: 12px;
     font-weight: 500;
 }
@@ -302,6 +307,7 @@ body::after {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 0 12px;
     border-bottom: 1px solid var(--accent-purple);
     font-size: 14px;
@@ -312,6 +318,7 @@ body::after {
 .window-controls {
     display: flex;
     gap: 6px;
+    flex-shrink: 0;
 }
 
 .control {
@@ -342,6 +349,20 @@ body::after {
     opacity: 0.8;
 }
 
+#nav-terminal .control,
+#portfolio-window .control {
+    cursor: default;
+    pointer-events: none;
+    box-shadow: none;
+    opacity: 0.85;
+}
+
+#nav-terminal .control:hover,
+#portfolio-window .control:hover {
+    transform: none;
+    opacity: 0.85;
+}
+
 .control:focus-visible {
     outline: 2px solid var(--accent-yellow) !important;
     outline-offset: 3px !important;
@@ -353,6 +374,10 @@ body::after {
     color: var(--text-primary);
     font-weight: 600;
     text-shadow: 0 0 3px rgba(57, 255, 20, 0.4);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .window-content {
@@ -1081,11 +1106,11 @@ body::after {
 .typewriter {
     display: inline-block;
     overflow: hidden;
-    border-right: 3px solid var(--accent-purple);
+    border-right: none;
     white-space: nowrap;
     max-width: 100%;
     contain: layout style;
-    animation: typing 2.5s steps(35, end), blink-caret 0.75s step-end infinite;
+    animation: typing 1.8s steps(30, end);
 }
 
 @keyframes typing {
@@ -2398,27 +2423,26 @@ ntent Styling */
 
 @media (max-width: 1200px) {
     #window-grid {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto auto 1fr auto;
+        grid-template-columns: minmax(240px, 300px) 1fr;
+        grid-template-rows: 1fr 1fr;
     }
 
     .window-pane.main-window {
-        grid-row: 3;
-        grid-column: 1;
+        grid-row: 1 / -1;
+        grid-column: 2;
     }
 
     #ascii-viz {
         grid-row: 1;
-    }
-
-    #system-monitor {
-        grid-row: 2;
+        grid-column: 1;
     }
 
     #nav-terminal {
-        grid-row: 4;
+        grid-row: 2;
+        grid-column: 1;
     }
 
+    #system-monitor,
     #system-metrics {
         display: none;
     }
@@ -2449,7 +2473,7 @@ ntent Styling */
    - Zero horizontal viewport scrolling down to 375px with word-wrapping and responsive ASCII sizing.
    ========================================================================== */
 
-@media (max-width: 767.98px) {
+@media (max-width: 1023.98px) {
 
     html,
     body {
@@ -2732,6 +2756,18 @@ ntent Styling */
     .section-title {
         font-size: 20px;
         margin-bottom: 10px;
+    }
+}
+
+/* Tablet widths (768px-1023px): keep stacked column centered at readable width */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+    #window-grid {
+        max-width: 820px;
+        margin: 0 auto;
+    }
+
+    #portfolio-window .window-content {
+        padding: 14px 18px;
     }
 }
 
@@ -5523,11 +5559,8 @@ button {
 
 .arcade-stacker-board-wrapper .arcade-overlay-desc {
     font-size: 8px;
-    line-height: 1.25;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    line-height: 1.3;
+    overflow: visible;
 }
 
 .arcade-stacker-board-wrapper pre.arcade-ascii-art {
