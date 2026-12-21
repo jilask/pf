@@ -25,7 +25,7 @@ class ArchPortfolio {
         this.galleryFilterCategory = 'all';
         this.gallerySelectedTags = new Set();
         this.gallerySortOption = 'featured-first';
-        this.promptRevealMode = true;
+        this.promptRevealMode = false;
         this.galleryPageSize = 12;
         this.galleryVisibleCount = 12;
         this.currentRenderedLightboxItemId = null;
@@ -1906,7 +1906,7 @@ class ArchPortfolio {
             }
         }
         if (toggleBtnText) {
-            toggleBtnText.innerHTML = this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide prompt details` : `${renderIcon('chevron-right')} Behind the image / Full details`;
+            toggleBtnText.innerHTML = this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide full prompt` : `${renderIcon('chevron-right')} Read full prompt`;
         }
         if (toggleBtn) {
             toggleBtn.setAttribute('aria-expanded', this.isPromptExpanded ? 'true' : 'false');
@@ -2202,15 +2202,20 @@ class ArchPortfolio {
             relatedProjectInfo = this.data.portfolio.projects.find(p => p.id === item.relatedProject);
         }
 
-        const hasValidPrompt = Boolean(
-            item.prompt &&
-            typeof item.prompt === 'string' &&
-            item.prompt.trim() !== '' &&
-            !item.prompt.trim().startsWith('[TODO')
+        const allGalleryItems = Array.isArray(this.data && this.data.gallery)
+            ? this.data.gallery
+            : (this.data && this.data.gallery && Array.isArray(this.data.gallery.items) ? this.data.gallery.items : []);
+        const isRealPrompt = (entry) => Boolean(
+            entry &&
+            typeof entry.prompt === 'string' &&
+            entry.prompt.trim() !== '' &&
+            !entry.prompt.trim().startsWith('[TODO')
         );
+        const realPromptCount = allGalleryItems.filter(isRealPrompt).length;
+        const hasValidPrompt = isRealPrompt(item);
         const isLongPrompt = hasValidPrompt && item.prompt.length > 90;
         const promptSummary = hasValidPrompt ? (isLongPrompt ? item.prompt.slice(0, 90) + '...' : item.prompt) : '';
-        const isConcealed = this.promptRevealMode && !this.isPromptRevealedInModal;
+        const isConcealed = (realPromptCount >= 3) && this.promptRevealMode && !this.isPromptRevealedInModal;
         const itemTags = Array.isArray(item.tags)
             ? item.tags
             : (typeof item.tags === 'string' && item.tags.trim() ? [item.tags.trim()] : []);
@@ -2268,7 +2273,7 @@ class ArchPortfolio {
                     <div class="lightbox-prompt-section">
                         <div class="prompt-header-row">
                             <div class="prompt-label-group">
-                                <span class="prompt-label">${renderIcon('bot')} PROMPT LOGIC:</span>
+                                <span class="prompt-label">${renderIcon('bot')} PROMPT:</span>
                             </div>
                             <div class="prompt-actions-group">
                                 <button id="copy-prompt-btn" 
@@ -2284,7 +2289,7 @@ class ArchPortfolio {
                                             type="button" 
                                             aria-expanded="${this.isPromptExpanded ? 'true' : 'false'}"
                                             onclick="window.portfolio && window.portfolio.togglePromptDetails()">
-                                        <span id="prompt-toggle-text">${this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide prompt details` : `${renderIcon('chevron-right')} Behind the image / Full details`}</span>
+                                        <span id="prompt-toggle-text">${this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide full prompt` : `${renderIcon('chevron-right')} Read full prompt`}</span>
                                     </button>
                                 ` : ''}
                             </div>
@@ -2292,14 +2297,14 @@ class ArchPortfolio {
 
                         ${isConcealed ? `
                             <div class="prompt-guess-box" id="prompt-guess-box">
-                                <div class="guess-badge">${renderIcon('gamepad-2')} GUESS THE PROMPT MODE</div>
-                                <div class="guess-instruction">Prompt hidden behind encrypted barrier. Can you deduce the generation prompt?</div>
+                                <div class="guess-badge">${renderIcon('gamepad-2')} GUESS MODE</div>
+                                <div class="guess-instruction">Prompt hidden. Try guessing how this was made before revealing it.</div>
                                 <button type="button" 
                                         class="reveal-prompt-btn" 
                                         id="reveal-prompt-btn"
                                         onclick="window.portfolio && window.portfolio.revealPromptInLightbox(this)"
-                                        aria-label="Reveal the hidden AI generation prompt">
-                                    ${renderIcon('eye')} REVEAL PROMPT // [DECRYPT]
+                                        aria-label="Show the generation prompt">
+                                    ${renderIcon('eye')} Show prompt
                                 </button>
                             </div>
                             <div id="lightbox-prompt-container" class="lightbox-prompt-container prompt-hidden-mode ${this.isPromptExpanded ? 'expanded' : ''}" style="display: none;">
@@ -2308,7 +2313,7 @@ class ArchPortfolio {
                                 
                                 ${item.negativePrompt ? `
                                     <div class="negative-prompt-block">
-                                        <span class="negative-prompt-label">${renderIcon('ban')} Negative Prompt:</span>
+                                        <span class="negative-prompt-label">${renderIcon('ban')} Avoid (negative prompt):</span>
                                         <div class="negative-prompt-text">${item.negativePrompt}</div>
                                     </div>
                                 ` : ''}
@@ -2320,7 +2325,7 @@ class ArchPortfolio {
                                 
                                 ${item.negativePrompt ? `
                                     <div class="negative-prompt-block">
-                                        <span class="negative-prompt-label">${renderIcon('ban')} Negative Prompt:</span>
+                                        <span class="negative-prompt-label">${renderIcon('ban')} Avoid (negative prompt):</span>
                                         <div class="negative-prompt-text">${item.negativePrompt}</div>
                                     </div>
                                 ` : ''}
