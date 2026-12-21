@@ -4096,10 +4096,14 @@ button {
 @media (max-width: 767px) {
     .gallery-controls-container {
         flex-direction: column;
+        flex-wrap: nowrap;
         align-items: stretch;
         padding: 8px 10px;
         gap: 8px;
         margin-top: 10px;
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
     }
 
     .gallery-controls-top-row {
@@ -4107,6 +4111,9 @@ button {
         flex-direction: column;
         align-items: stretch;
         gap: 6px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
     }
 
     .gallery-filter-bar {
@@ -4116,6 +4123,8 @@ button {
         -webkit-overflow-scrolling: touch;
         gap: 6px;
         width: 100%;
+        min-width: 0;
+        max-width: 100%;
         padding: 2px 0 4px 0;
         scrollbar-width: thin;
         scroll-snap-type: x proximity;
