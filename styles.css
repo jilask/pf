@@ -3439,6 +3439,35 @@ button {
     gap: 6px;
 }
 
+.lightbox-workflow-section {
+    background: rgba(57, 255, 20, 0.05);
+    border: 1px solid rgba(57, 255, 20, 0.25);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.workflow-label {
+    color: var(--accent-green, #39ff14);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.workflow-text {
+    margin: 0;
+    color: var(--text-primary, #abb2bf);
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-line;
+}
+
 /* Prompt Section (Centerpiece) */
 .lightbox-prompt-section {
     background: rgba(0, 0, 0, 0.5);

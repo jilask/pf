@@ -2195,6 +2195,16 @@ class ArchPortfolio {
             ? item.tags
             : (typeof item.tags === 'string' && item.tags.trim() ? [item.tags.trim()] : []);
 
+        const escapeText = (value) => String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        const workflowText = (typeof item.workflow === 'string' && item.workflow.trim() !== '')
+            ? item.workflow.trim()
+            : '';
+
         if (metaPanel) {
             metaPanel.innerHTML = `
                 <div class="lightbox-meta-header">
@@ -2224,6 +2234,13 @@ class ArchPortfolio {
                 ${itemTags.length ? `
                     <div class="lightbox-tags-container">
                         ${itemTags.map(tag => `<span class="gallery-tag">#${tag}</span>`).join('')}
+                    </div>
+                ` : ''}
+
+                ${workflowText ? `
+                    <div class="lightbox-workflow-section">
+                        <div class="workflow-label">${renderIcon('layers')} WORKFLOW</div>
+                        <p class="workflow-text">${escapeText(workflowText)}</p>
                     </div>
                 ` : ''}
 
