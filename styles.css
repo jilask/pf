@@ -2449,7 +2449,7 @@ ntent Styling */
    - Zero horizontal viewport scrolling down to 375px with word-wrapping and responsive ASCII sizing.
    ========================================================================== */
 
-@media (max-width: 767.98px) {
+@media (max-width: 1023.98px) {
 
     html,
     body {
@@ -2732,6 +2732,18 @@ ntent Styling */
     .section-title {
         font-size: 20px;
         margin-bottom: 10px;
+    }
+}
+
+/* Tablet widths (768px-1023px): keep stacked column centered at readable width */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+    #window-grid {
+        max-width: 820px;
+        margin: 0 auto;
+    }
+
+    #portfolio-window .window-content {
+        padding: 14px 18px;
     }
 }
 

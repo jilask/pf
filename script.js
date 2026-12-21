@@ -790,7 +790,7 @@ class ArchPortfolio {
             this.updateActiveNav(navItem);
         }
 
-        if (!immediate && window.innerWidth < 768) {
+        if (!immediate && window.innerWidth < 1024) {
             const targetWindow = document.getElementById('portfolio-window');
             if (targetWindow) {
                 targetWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -876,7 +876,7 @@ class ArchPortfolio {
 
             if (arcadeWindow) {
                 arcadeWindow.style.display = 'flex';
-                if (window.innerWidth >= 768) {
+                if (window.innerWidth >= 1024) {
                     arcadeWindow.style.gridColumn = '1 / -1';
                     arcadeWindow.style.gridRow = '1 / -1';
                 } else {
@@ -928,8 +928,8 @@ class ArchPortfolio {
             topBarTitle.textContent = 'AliJ A. Shaikh - Portfolio';
         }
 
-        // Below 768px mobile breakpoint, allow CSS single-column stacked layout to manage display & grid properties
-        if (window.innerWidth < 768) {
+        // Below 1024px mobile/tablet breakpoint, allow CSS single-column stacked layout to manage display & grid properties
+        if (window.innerWidth < 1024) {
             [systemMonitor, systemMetrics, asciiViz, navTerminal].forEach(el => {
                 if (el) el.style.display = '';
             });
