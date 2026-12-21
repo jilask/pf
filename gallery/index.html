@@ -52,12 +52,16 @@
     <header id="waybar" role="banner">
         <div class="waybar-left">
             <nav class="waybar-module workspace" aria-label="Workspaces">
-                <button class="workspace-item active" type="button" aria-label="Workspace 1"
-                    aria-current="page">1</button>
-                <button class="workspace-item" type="button" aria-label="Workspace 2">2</button>
-                <button class="workspace-item" type="button" aria-label="Workspace 3">3</button>
-                <button class="workspace-item" type="button" aria-label="Workspace 4">4</button>
-                <button class="workspace-item" type="button" aria-label="Workspace 5">5</button>
+                <button class="workspace-item active" type="button" title="Overview (all panes)"
+                    aria-label="Workspace 1: Overview (all panes)" aria-current="page">1</button>
+                <button class="workspace-item" type="button" title="Focus view (expanded reading pane)"
+                    aria-label="Workspace 2: Focus view (expanded reading pane)">2</button>
+                <button class="workspace-item" type="button" title="Gallery view"
+                    aria-label="Workspace 3: Gallery view">3</button>
+                <button class="workspace-item" type="button" title="Tiled layout (all panes)"
+                    aria-label="Workspace 4: Tiled layout (all panes)">4</button>
+                <button class="workspace-item" type="button" title="Workspace 5"
+                    aria-label="Workspace 5">5</button>
             </nav>
             <div class="waybar-module window-title">
                 <h1 id="current-window" class="waybar-h1">AliJ A. Shaikh - Portfolio</h1>
