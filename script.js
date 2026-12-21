@@ -26,6 +26,7 @@ class ArchPortfolio {
         this.gallerySelectedTags = new Set();
         this.gallerySortOption = 'featured-first';
         this.promptRevealMode = false;
+        this.currentMonitorMode = 'calm';
         this.galleryMobileFiltersOpen = false;
         this.galleryPageSize = 12;
         this.galleryVisibleCount = 12;
@@ -986,14 +987,27 @@ class ArchPortfolio {
         }
     }
 
-    setupSystemMonitor() {
+    setupSystemMonitor(mode = 'calm') {
         const htopDisplay = document.getElementById('htop-display');
-        const cpuBar = '█'.repeat(Math.floor(this.systemStats.cpu / 2)) + '░'.repeat(50 - Math.floor(this.systemStats.cpu / 2));
-        const memBar = '█'.repeat(Math.floor(this.systemStats.memory * 6.25)) + '░'.repeat(50 - Math.floor(this.systemStats.memory * 6.25));
+        if (!htopDisplay) return;
+        this.currentMonitorMode = mode === 'doomsday' ? 'doomsday' : 'calm';
 
-        htopDisplay.innerHTML = `<h3 class="htop-header">🤖 AI Doomsday Processes: ${this.systemStats.processes} Total, 3 Scheming, ${this.systemStats.processes - 3} Plotting Idle</h3>
-<h3 class="htop-header">🧠 Neural CPU: ${this.systemStats.cpu}% [${cpuBar}]</h3>
-<h3 class="htop-header">💾 AI Memory: ${this.systemStats.memory}G/8.0G [${memBar}]</h3>
+        const monitorPane = document.getElementById('system-monitor');
+        const monitorTitle = monitorPane ? monitorPane.querySelector('.window-title') : null;
+        if (monitorTitle) {
+            monitorTitle.textContent = this.currentMonitorMode === 'doomsday'
+                ? 'PROCESS MONITOR // KERNEL CORE'
+                : 'SITE INDEX // PORTFOLIO DATA';
+        }
+        htopDisplay.dataset.mode = this.currentMonitorMode;
+
+        if (this.currentMonitorMode === 'doomsday') {
+            const cpuPct = Math.max(0, Math.min(100, Math.round(this.systemStats.cpu)));
+            const memPct = Math.max(0, Math.min(100, Math.round((this.systemStats.memory / 8.0) * 100)));
+
+            htopDisplay.innerHTML = `<h3 class="htop-header">🤖 AI Doomsday Processes: ${this.systemStats.processes} Total, 3 Scheming, ${this.systemStats.processes - 3} Plotting Idle</h3>
+<div class="htop-header htop-bar-row"><span>🧠 Neural CPU: ${this.systemStats.cpu}%</span><span class="calm-bar-track doomsday-bar-track" aria-hidden="true"><span class="calm-bar-fill cpu" style="width: ${cpuPct}%;"></span></span></div>
+<div class="htop-header htop-bar-row"><span>💾 AI Memory: ${this.systemStats.memory}G/8.0G</span><span class="calm-bar-track doomsday-bar-track" aria-hidden="true"><span class="calm-bar-fill mem" style="width: ${memPct}%;"></span></span></div>
 
 <div class="htop-process-table">
 <div class="htop-process-header">  PID USER      CPU% MEM%    AI DOOMSDAY PROCESS</div>
@@ -1004,11 +1018,28 @@ class ArchPortfolio {
 <div class="htop-process"> 1024 alij       1.4  0.5    <span class="process-name">💀 neural_apocalypse_server</span></div>
 <div class="htop-process"> 512  alij       0.8  0.3    <span class="process-name">😈 ai_takeover_terminal</span> <span class="process-subtitle">(muahaha)</span></div>
 </div>`;
+            return;
+        }
+
+        htopDisplay.innerHTML = '';
     }
 
-    setupSystemMetrics() {
+    setupSystemMetrics(mode = 'calm') {
         const metricsDisplay = document.getElementById('metrics-display');
-        metricsDisplay.innerHTML = `
+        if (!metricsDisplay) return;
+        const resolvedMode = mode === 'doomsday' ? 'doomsday' : 'calm';
+
+        const metricsPane = document.getElementById('system-metrics');
+        const metricsTitle = metricsPane ? metricsPane.querySelector('.window-title') : null;
+        if (metricsTitle) {
+            metricsTitle.textContent = resolvedMode === 'doomsday'
+                ? 'NEURAL METRICS // LINK-STATUS'
+                : 'PROFILE // SNAPSHOT';
+        }
+        metricsDisplay.dataset.mode = resolvedMode;
+
+        if (resolvedMode === 'doomsday') {
+            metricsDisplay.innerHTML = `
             <h3 class="doomsday-header">😈 AI DOOMSDAY METRICS 😈</h3>
             
             <div class="metric-section doomsday-metric">
@@ -1083,9 +1114,14 @@ class ArchPortfolio {
             
             <div class="disclaimer">⚠️ Relax, it's just a simulation... or is it? ⚠️</div>
         `;
+            return;
+        }
+
+        metricsDisplay.innerHTML = '';
     }
 
     updateSystemMetrics() {
+        if (this.currentMonitorMode !== 'doomsday') return;
         const uptimeElement = document.querySelector('.metric-value.eternal');
         if (uptimeElement) {
             uptimeElement.textContent = `00:13:37.666`;
