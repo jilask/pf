@@ -1814,7 +1814,7 @@ class ArchPortfolio {
         document.addEventListener('keydown', this.lightboxKeydownHandler);
     }
 
-    closeGalleryLightbox() {
+    closeGalleryLightbox(restoreFocus = true) {
         const modal = document.getElementById('gallery-lightbox');
         if (!modal || modal.hidden) return;
 
@@ -1838,7 +1838,7 @@ class ArchPortfolio {
         }
 
         // Return focus to originating or navigated grid thumbnail
-        if (this.previousFocusedElement && typeof this.previousFocusedElement.focus === 'function') {
+        if (restoreFocus && this.previousFocusedElement && typeof this.previousFocusedElement.focus === 'function') {
             this.previousFocusedElement.focus();
         }
     }
@@ -1911,6 +1911,26 @@ class ArchPortfolio {
         if (toggleBtn) {
             toggleBtn.setAttribute('aria-expanded', this.isPromptExpanded ? 'true' : 'false');
         }
+    }
+
+    navigateToContactFromLightbox() {
+        this.closeGalleryLightbox(false);
+        this.navigateToSection('contact', true);
+
+        requestAnimationFrame(() => {
+            const portfolioWindow = document.getElementById('portfolio-window');
+            if (window.innerWidth < 768 && portfolioWindow && typeof portfolioWindow.scrollIntoView === 'function') {
+                portfolioWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            const content = document.getElementById('portfolio-content');
+            const firstFocusable = content && content.querySelector('a[href], button:not([disabled])');
+            if (firstFocusable && typeof firstFocusable.focus === 'function') {
+                firstFocusable.focus();
+            } else {
+                const contactNav = document.querySelector('.nav-item[data-command="contact"]');
+                if (contactNav) contactNav.focus();
+            }
+        });
     }
 
     navigateToRelatedProject(projectId) {
@@ -2328,6 +2348,16 @@ class ArchPortfolio {
                         </button>
                     </div>
                 ` : '')}
+
+                <div class="lightbox-contact-section">
+                    <button type="button"
+                            class="lightbox-contact-link-btn"
+                            onclick="window.portfolio && window.portfolio.navigateToContactFromLightbox()"
+                            aria-label="Close gallery viewer and open contact section">
+                        <span class="contact-link-icon" aria-hidden="true">${renderIcon('mail')}</span>
+                        <span>[ Contact about similar work ]</span>
+                    </button>
+                </div>
             `;
         }
     }

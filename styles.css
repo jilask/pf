@@ -3696,6 +3696,37 @@ button {
     outline: none;
 }
 
+/* Low-key Contact Link in Lightbox */
+.lightbox-contact-section {
+    padding-top: 10px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+.lightbox-contact-link-btn {
+    background: transparent;
+    border: 1px solid rgba(57, 255, 20, 0.35);
+    color: var(--accent-green, #39ff14);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-family: 'Fira Code', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    min-height: 40px;
+}
+
+.lightbox-contact-link-btn:hover,
+.lightbox-contact-link-btn:focus-visible {
+    background: rgba(57, 255, 20, 0.12);
+    border-color: var(--accent-green, #39ff14);
+    color: #fff;
+    outline: none;
+    box-shadow: 0 0 8px rgba(57, 255, 20, 0.25);
+}
+
 /* Responsive Stacking for Mobile (375px, 390px, 428px & <= 768px) */
 @media (max-width: 768px) {
     .gallery-controls-container {
