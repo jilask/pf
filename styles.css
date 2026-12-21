@@ -3955,11 +3955,13 @@ button {
         -webkit-overflow-scrolling: touch;
     }
 
-    .lightbox-media-container {
+    .lightbox-media-container,
+    .lightbox-body.has-compact-meta .lightbox-media-container {
         display: grid;
         grid-template-columns: 1fr 1fr;
         grid-template-rows: auto auto auto;
         align-items: center;
+        align-content: start;
         gap: 8px;
         flex: none;
         width: 100%;
