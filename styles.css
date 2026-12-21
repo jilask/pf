@@ -1100,11 +1100,11 @@ body::after {
 .typewriter {
     display: inline-block;
     overflow: hidden;
-    border-right: 3px solid var(--accent-purple);
+    border-right: none;
     white-space: nowrap;
     max-width: 100%;
     contain: layout style;
-    animation: typing 2.5s steps(35, end), blink-caret 0.75s step-end infinite;
+    animation: typing 1.8s steps(30, end);
 }
 
 @keyframes typing {
@@ -5554,11 +5554,8 @@ button {
 
 .arcade-stacker-board-wrapper .arcade-overlay-desc {
     font-size: 8px;
-    line-height: 1.25;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    line-height: 1.3;
+    overflow: visible;
 }
 
 .arcade-stacker-board-wrapper pre.arcade-ascii-art {
