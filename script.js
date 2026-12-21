@@ -1431,6 +1431,8 @@ class ArchPortfolio {
                 }
             });
 
+            window.addEventListener('resize', () => this.updateSubnavScrollHints(), { passive: true });
+
             // Touch swipe gesture support for mobile viewers
             let touchStartX = 0;
             let touchStartY = 0;
@@ -1991,6 +1993,15 @@ class ArchPortfolio {
         }
     }
 
+    updateSubnavScrollHints() {
+        const wrap = document.querySelector('.lightbox-subnav-strip-wrap');
+        const strip = wrap ? wrap.querySelector('.lightbox-subnav-strip') : null;
+        if (!wrap || !strip) return;
+        const maxScroll = strip.scrollWidth - strip.clientWidth;
+        wrap.classList.toggle('can-scroll-left', strip.scrollLeft > 4);
+        wrap.classList.toggle('can-scroll-right', maxScroll > 4 && strip.scrollLeft < maxScroll - 4);
+    }
+
     updateLightboxContent() {
         if (!this.lightboxItems || this.lightboxItems.length === 0) return;
 
@@ -2018,7 +2029,7 @@ class ArchPortfolio {
             activeCaption = subItem.caption || `View ${subIndex + 1}`;
             activeRole = subItem.role === 'original' ? 'original' : 'ai';
             indexDisplay = `[${subIndex + 1}/${item.media.length}]`;
-            windowTitleText = `CASE STUDY // ${item.title} // [${subIndex + 1}/${item.media.length}]`;
+            windowTitleText = `CASE STUDY // ${item.title}`;
         } else {
             isVideo = item.mediaType === 'video';
             fullSrc = item.full || item.thumb || '';
@@ -2131,35 +2142,46 @@ class ArchPortfolio {
                             btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
                         }
                     });
+                    requestAnimationFrame(() => this.updateSubnavScrollHints());
+                    setTimeout(() => this.updateSubnavScrollHints(), 320);
                 } else {
                     const activeElementWasSubnav = subnavContainer.contains(document.activeElement);
                     subnavContainer.style.display = 'block';
                     subnavContainer.innerHTML = `
                         <div class="lightbox-subnav-bar" role="tablist" aria-label="Case study views">
                             <span class="lightbox-subnav-label"><span class="terminal-prompt-char" aria-hidden="true">&gt;</span> VIEWS [${item.media.length}]:</span>
-                            <div class="lightbox-subnav-strip">
-                                ${item.media.map((sub, idx) => {
+                            <div class="lightbox-subnav-strip-wrap">
+                                <div class="lightbox-subnav-strip">
+                                    ${item.media.map((sub, idx) => {
                         const isActive = idx === this.currentCaseStudySubIndex;
                         const isSubVid = sub.type === 'video' || (typeof sub.full === 'string' && sub.full.endsWith('.mp4'));
                         const subThumb = sub.thumb || item.coverThumb || sub.full;
                         const subTitle = sub.caption || `View ${idx + 1}`;
                         return `
-                                        <button type="button" 
-                                                role="tab"
-                                                class="lightbox-subnav-item ${isActive ? 'active' : ''}${isSubVid ? ' is-video' : ''}" 
-                                                aria-selected="${isActive ? 'true' : 'false'}"
-                                                aria-current="${isActive ? 'true' : 'false'}"
-                                                aria-label="View ${idx + 1} of ${item.media.length}${isSubVid ? ' (Video clip)' : ''}: ${subTitle}${isActive ? ' (currently selected)' : ''}"
-                                                onclick="window.portfolio && window.portfolio.setCaseStudySubIndex(${idx})">
-                                            <img src="${subThumb}" alt="" class="subnav-thumb" loading="lazy">
-                                            <span class="subnav-badge" aria-hidden="true">${isSubVid ? renderIcon('play') : (idx + 1)}</span>
-                                            <span class="subnav-title">${subTitle}</span>
-                                        </button>
-                                    `;
+                                            <button type="button" 
+                                                    role="tab"
+                                                    class="lightbox-subnav-item ${isActive ? 'active' : ''}${isSubVid ? ' is-video' : ''}" 
+                                                    aria-selected="${isActive ? 'true' : 'false'}"
+                                                    aria-current="${isActive ? 'true' : 'false'}"
+                                                    aria-label="View ${idx + 1} of ${item.media.length}${isSubVid ? ' (Video clip)' : ''}: ${subTitle}${isActive ? ' (currently selected)' : ''}"
+                                                    onclick="window.portfolio && window.portfolio.setCaseStudySubIndex(${idx})">
+                                                <img src="${subThumb}" alt="" class="subnav-thumb" loading="lazy">
+                                                <span class="subnav-badge" aria-hidden="true">${isSubVid ? renderIcon('play') : (idx + 1)}</span>
+                                                <span class="subnav-title">${subTitle}</span>
+                                            </button>
+                                        `;
                     }).join('')}
+                                </div>
                             </div>
                         </div>
                     `;
+
+                    const newStrip = subnavContainer.querySelector('.lightbox-subnav-strip');
+                    if (newStrip) {
+                        newStrip.addEventListener('scroll', () => this.updateSubnavScrollHints(), { passive: true });
+                    }
+                    requestAnimationFrame(() => this.updateSubnavScrollHints());
+                    setTimeout(() => this.updateSubnavScrollHints(), 320);
 
                     const initialActiveBtn = subnavContainer.querySelectorAll('.lightbox-subnav-item')[this.currentCaseStudySubIndex];
                     if (initialActiveBtn && typeof initialActiveBtn.scrollIntoView === 'function') {

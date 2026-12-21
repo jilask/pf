@@ -3251,6 +3251,44 @@ button {
     gap: 4px;
 }
 
+.lightbox-subnav-strip-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+}
+
+.lightbox-subnav-strip-wrap::before,
+.lightbox-subnav-strip-wrap::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 28px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    z-index: 2;
+}
+
+.lightbox-subnav-strip-wrap::before {
+    left: 0;
+    background: linear-gradient(to right, rgba(8, 12, 16, 0.96), transparent);
+}
+
+.lightbox-subnav-strip-wrap::after {
+    right: 0;
+    background: linear-gradient(to left, rgba(8, 12, 16, 0.96), transparent);
+}
+
+.lightbox-subnav-strip-wrap.can-scroll-left::before {
+    opacity: 1;
+}
+
+.lightbox-subnav-strip-wrap.can-scroll-right::after {
+    opacity: 1;
+}
+
 .lightbox-subnav-strip {
     display: flex;
     align-items: center;
@@ -3260,6 +3298,7 @@ button {
     scrollbar-width: thin;
     padding: 2px 0;
     flex: 1;
+    min-width: 0;
 }
 
 .lightbox-subnav-item {
@@ -3898,8 +3937,15 @@ button {
     }
 
     .lightbox-window-title {
-        max-width: 180px;
-        font-size: 11px;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
     }
 
     .lightbox-body {
@@ -3910,32 +3956,47 @@ button {
     }
 
     .lightbox-media-container {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto auto;
+        align-items: center;
+        gap: 8px;
         flex: none;
         width: 100%;
         height: auto;
-        max-height: 52vh;
-        min-height: 220px;
-        padding: 8px 6px;
+        max-height: none;
+        min-height: 0;
+        padding: 8px 10px 10px;
         background: #000000;
         flex-shrink: 0;
+        box-sizing: border-box;
+    }
+
+    .lightbox-media-wrapper {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        width: 100%;
     }
 
     .lightbox-media-img,
     .lightbox-media-video {
-        max-height: 38vh;
+        max-height: 44vh;
         max-width: 100%;
         object-fit: contain;
     }
 
     .lightbox-media-caption {
         font-size: 10px;
-        padding: 3px 8px;
+        padding: 4px 8px;
         margin-top: 6px;
-        max-width: 95%;
+        max-width: 100%;
     }
 
     .lightbox-subnav-container {
-        padding-top: 6px;
+        grid-column: 1 / -1;
+        grid-row: 3;
+        padding-top: 2px;
+        min-width: 0;
     }
 
     .lightbox-subnav-bar {
@@ -3962,25 +4023,46 @@ button {
     }
 
     .lightbox-nav-btn {
-        width: 38px;
-        height: 38px;
-        font-size: 20px;
-        border-radius: 50%;
-        background: rgba(15, 20, 25, 0.85);
-        border-color: rgba(97, 175, 239, 0.5);
-        backdrop-filter: blur(4px);
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+        position: static;
+        transform: none;
+        grid-row: 2;
+        width: 100%;
+        height: 44px;
+        font-size: 14px;
+        gap: 4px;
+        border-radius: 4px;
+        background: rgba(15, 20, 25, 0.92);
+        border-color: rgba(97, 175, 239, 0.45);
+        backdrop-filter: none;
+        box-shadow: none;
     }
 
     .lightbox-nav-btn.prev {
-        left: 6px;
+        grid-column: 1;
+        left: auto;
+    }
+
+    .lightbox-nav-btn.prev::after {
+        content: 'PREV';
+        font-family: 'Fira Code', monospace;
+        font-size: 11px;
+        letter-spacing: 0.5px;
     }
 
     .lightbox-nav-btn.next {
-        right: 6px;
+        grid-column: 2;
+        right: auto;
     }
 
-    .lightbox-meta-panel {
+    .lightbox-nav-btn.next::before {
+        content: 'NEXT';
+        font-family: 'Fira Code', monospace;
+        font-size: 11px;
+        letter-spacing: 0.5px;
+    }
+
+    .lightbox-meta-panel,
+    .lightbox-meta-panel.is-compact {
         flex: none;
         width: 100%;
         max-width: 100%;
