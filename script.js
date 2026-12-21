@@ -1982,6 +1982,7 @@ class ArchPortfolio {
         let fullSrc = '';
         let thumbSrc = '';
         let activeCaption = '';
+        let activeRole = 'ai';
         let indexDisplay = '';
         let windowTitleText = '';
 
@@ -1995,6 +1996,7 @@ class ArchPortfolio {
             fullSrc = subItem.full || subItem.thumb || item.coverThumb || '';
             thumbSrc = subItem.thumb || item.coverThumb || fullSrc;
             activeCaption = subItem.caption || `View ${subIndex + 1}`;
+            activeRole = subItem.role === 'original' ? 'original' : 'ai';
             indexDisplay = `[${subIndex + 1}/${item.media.length}]`;
             windowTitleText = `CASE STUDY // ${item.title} // [${subIndex + 1}/${item.media.length}]`;
         } else {
@@ -2002,12 +2004,16 @@ class ArchPortfolio {
             fullSrc = item.full || item.thumb || '';
             thumbSrc = item.thumb || fullSrc;
             activeCaption = '';
+            activeRole = item.role === 'original' ? 'original' : 'ai';
             const total = this.lightboxItems.length;
             const current = this.currentLightboxIndex + 1;
             indexDisplay = `[${current}/${total}]`;
             const fileName = (fullSrc || item.id).split('/').pop();
             windowTitleText = `VIEWER // ${fileName}`;
         }
+
+        const roleBadgeLabel = activeRole === 'original' ? 'ORIGINAL PHOTO' : 'AI-GENERATED';
+        const roleBadgeMarkup = `<span class="lightbox-role-badge role-${activeRole}">${roleBadgeLabel}</span>`;
 
         const modal = document.getElementById('gallery-lightbox');
         if (modal) {
@@ -2040,12 +2046,15 @@ class ArchPortfolio {
                 prevVideo.load();
             }
 
-            const captionMarkup = (isCaseStudy && activeCaption) ? `
+            const captionMarkup = `
                 <div class="lightbox-media-caption" role="status" aria-live="polite" aria-label="Media caption">
-                    <span class="caption-icon" aria-hidden="true">${renderIcon('chevron-right')}</span>
-                    <span class="caption-text">${activeCaption}</span>
+                    ${roleBadgeMarkup}
+                    ${(isCaseStudy && activeCaption) ? `
+                        <span class="caption-icon" aria-hidden="true">${renderIcon('chevron-right')}</span>
+                        <span class="caption-text">${activeCaption}</span>
+                    ` : ''}
                 </div>
-            ` : '';
+            `;
 
             if (isVideo) {
                 mediaWrapper.innerHTML = `
@@ -2157,7 +2166,10 @@ class ArchPortfolio {
             if (subitemInfo && activeCaption) {
                 subitemInfo.innerHTML = `
                     <span class="subitem-label"><span aria-hidden="true">${renderIcon('camera')}</span> ACTIVE VIEW [${this.currentCaseStudySubIndex + 1}/${item.media.length}]:</span>
-                    <span class="subitem-caption">${activeCaption}</span>
+                    <div class="subitem-caption-row">
+                        <span class="subitem-caption">${activeCaption}</span>
+                        ${roleBadgeMarkup}
+                    </div>
                 `;
             }
             return;
@@ -2193,9 +2205,16 @@ class ArchPortfolio {
                 ${isCaseStudy && activeCaption ? `
                     <div class="lightbox-subitem-info">
                         <span class="subitem-label"><span aria-hidden="true">${renderIcon('camera')}</span> ACTIVE VIEW [${this.currentCaseStudySubIndex + 1}/${item.media.length}]:</span>
-                        <span class="subitem-caption">${activeCaption}</span>
+                        <div class="subitem-caption-row">
+                            <span class="subitem-caption">${activeCaption}</span>
+                            ${roleBadgeMarkup}
+                        </div>
                     </div>
-                ` : ''}
+                ` : `
+                    <div class="lightbox-single-role-row">
+                        ${roleBadgeMarkup}
+                    </div>
+                `}
 
                 <div class="lightbox-meta-row">
                     <span class="lightbox-meta-item">${renderIcon('wrench')} <strong>Tool:</strong> ${item.tool || 'N/A'}</span>

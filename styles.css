@@ -3170,9 +3170,50 @@ button {
     text-align: center;
     max-width: 90%;
     display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
     gap: 6px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.lightbox-role-badge {
+    display: inline-flex;
+    align-items: center;
+    font-family: 'Fira Code', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    padding: 1px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.lightbox-role-badge.role-original {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    border: 1px solid #fbbf24;
+}
+
+.lightbox-role-badge.role-ai {
+    background: rgba(139, 92, 246, 0.18);
+    color: #c4b5fd;
+    border: 1px solid rgba(139, 92, 246, 0.75);
+}
+
+.subitem-caption-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+}
+
+.lightbox-single-role-row {
+    display: flex;
+    align-items: center;
 }
 
 .lightbox-media-caption .caption-icon {
