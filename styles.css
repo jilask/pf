@@ -342,6 +342,20 @@ body::after {
     opacity: 0.8;
 }
 
+#nav-terminal .control,
+#portfolio-window .control {
+    cursor: default;
+    pointer-events: none;
+    box-shadow: none;
+    opacity: 0.85;
+}
+
+#nav-terminal .control:hover,
+#portfolio-window .control:hover {
+    transform: none;
+    opacity: 0.85;
+}
+
 .control:focus-visible {
     outline: 2px solid var(--accent-yellow) !important;
     outline-offset: 3px !important;

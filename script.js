@@ -824,7 +824,11 @@ class ArchPortfolio {
         if (typeof this.recordNavigationForAiCore === 'function') {
             this.recordNavigationForAiCore();
         }
-        if (this.currentWorkspace === index) return;
+        if (this.currentWorkspace === index) {
+            // Re-tile and restore any hidden, minimized, or maximized panes in one click
+            this.applyWorkspaceLayout(index);
+            return;
+        }
         this.currentWorkspace = index;
 
         document.querySelectorAll('.workspace-item').forEach((w, i) => {
@@ -927,6 +931,14 @@ class ArchPortfolio {
         if (topBarTitle) {
             topBarTitle.textContent = 'AliJ A. Shaikh - Portfolio';
         }
+
+        // Restore any minimized or maximized state on standard panes when re-tiling
+        [systemMonitor, systemMetrics, asciiViz, navTerminal, mainWindow].forEach(el => {
+            if (!el) return;
+            el.classList.remove('maximized-pane');
+            const content = el.querySelector('.window-content');
+            if (content) content.style.display = '';
+        });
 
         // Below 1024px mobile/tablet breakpoint, allow CSS single-column stacked layout to manage display & grid properties
         if (window.innerWidth < 1024) {
@@ -2838,6 +2850,11 @@ document.querySelectorAll('.window-pane').forEach(pane => {
         });
         pane.style.borderColor = 'var(--border-active)';
     });
+
+    const isEssentialPane = pane.id === 'nav-terminal' || pane.id === 'portfolio-window';
+    if (isEssentialPane) {
+        return;
+    }
 
     const closeBtn = pane.querySelector('.control.close');
     if (closeBtn) {
