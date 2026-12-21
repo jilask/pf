@@ -25,7 +25,7 @@ class ArchPortfolio {
         this.galleryFilterCategory = 'all';
         this.gallerySelectedTags = new Set();
         this.gallerySortOption = 'featured-first';
-        this.promptRevealMode = true;
+        this.promptRevealMode = false;
         this.galleryPageSize = 12;
         this.galleryVisibleCount = 12;
         this.currentRenderedLightboxItemId = null;
@@ -1431,6 +1431,8 @@ class ArchPortfolio {
                 }
             });
 
+            window.addEventListener('resize', () => this.updateSubnavScrollHints(), { passive: true });
+
             // Touch swipe gesture support for mobile viewers
             let touchStartX = 0;
             let touchStartY = 0;
@@ -1814,7 +1816,7 @@ class ArchPortfolio {
         document.addEventListener('keydown', this.lightboxKeydownHandler);
     }
 
-    closeGalleryLightbox() {
+    closeGalleryLightbox(restoreFocus = true) {
         const modal = document.getElementById('gallery-lightbox');
         if (!modal || modal.hidden) return;
 
@@ -1838,7 +1840,7 @@ class ArchPortfolio {
         }
 
         // Return focus to originating or navigated grid thumbnail
-        if (this.previousFocusedElement && typeof this.previousFocusedElement.focus === 'function') {
+        if (restoreFocus && this.previousFocusedElement && typeof this.previousFocusedElement.focus === 'function') {
             this.previousFocusedElement.focus();
         }
     }
@@ -1906,11 +1908,31 @@ class ArchPortfolio {
             }
         }
         if (toggleBtnText) {
-            toggleBtnText.innerHTML = this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide prompt details` : `${renderIcon('chevron-right')} Behind the image / Full details`;
+            toggleBtnText.innerHTML = this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide full prompt` : `${renderIcon('chevron-right')} Read full prompt`;
         }
         if (toggleBtn) {
             toggleBtn.setAttribute('aria-expanded', this.isPromptExpanded ? 'true' : 'false');
         }
+    }
+
+    navigateToContactFromLightbox() {
+        this.closeGalleryLightbox(false);
+        this.navigateToSection('contact', true);
+
+        requestAnimationFrame(() => {
+            const portfolioWindow = document.getElementById('portfolio-window');
+            if (window.innerWidth < 768 && portfolioWindow && typeof portfolioWindow.scrollIntoView === 'function') {
+                portfolioWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            const content = document.getElementById('portfolio-content');
+            const firstFocusable = content && content.querySelector('a[href], button:not([disabled])');
+            if (firstFocusable && typeof firstFocusable.focus === 'function') {
+                firstFocusable.focus();
+            } else {
+                const contactNav = document.querySelector('.nav-item[data-command="contact"]');
+                if (contactNav) contactNav.focus();
+            }
+        });
     }
 
     navigateToRelatedProject(projectId) {
@@ -1971,6 +1993,15 @@ class ArchPortfolio {
         }
     }
 
+    updateSubnavScrollHints() {
+        const wrap = document.querySelector('.lightbox-subnav-strip-wrap');
+        const strip = wrap ? wrap.querySelector('.lightbox-subnav-strip') : null;
+        if (!wrap || !strip) return;
+        const maxScroll = strip.scrollWidth - strip.clientWidth;
+        wrap.classList.toggle('can-scroll-left', strip.scrollLeft > 4);
+        wrap.classList.toggle('can-scroll-right', maxScroll > 4 && strip.scrollLeft < maxScroll - 4);
+    }
+
     updateLightboxContent() {
         if (!this.lightboxItems || this.lightboxItems.length === 0) return;
 
@@ -1982,6 +2013,7 @@ class ArchPortfolio {
         let fullSrc = '';
         let thumbSrc = '';
         let activeCaption = '';
+        let activeRole = 'ai';
         let indexDisplay = '';
         let windowTitleText = '';
 
@@ -1995,19 +2027,24 @@ class ArchPortfolio {
             fullSrc = subItem.full || subItem.thumb || item.coverThumb || '';
             thumbSrc = subItem.thumb || item.coverThumb || fullSrc;
             activeCaption = subItem.caption || `View ${subIndex + 1}`;
+            activeRole = subItem.role === 'original' ? 'original' : 'ai';
             indexDisplay = `[${subIndex + 1}/${item.media.length}]`;
-            windowTitleText = `CASE STUDY // ${item.title} // [${subIndex + 1}/${item.media.length}]`;
+            windowTitleText = `CASE STUDY // ${item.title}`;
         } else {
             isVideo = item.mediaType === 'video';
             fullSrc = item.full || item.thumb || '';
             thumbSrc = item.thumb || fullSrc;
             activeCaption = '';
+            activeRole = item.role === 'original' ? 'original' : 'ai';
             const total = this.lightboxItems.length;
             const current = this.currentLightboxIndex + 1;
             indexDisplay = `[${current}/${total}]`;
             const fileName = (fullSrc || item.id).split('/').pop();
             windowTitleText = `VIEWER // ${fileName}`;
         }
+
+        const roleBadgeLabel = activeRole === 'original' ? 'ORIGINAL PHOTO' : 'AI-GENERATED';
+        const roleBadgeMarkup = `<span class="lightbox-role-badge role-${activeRole}">${roleBadgeLabel}</span>`;
 
         const modal = document.getElementById('gallery-lightbox');
         if (modal) {
@@ -2040,12 +2077,15 @@ class ArchPortfolio {
                 prevVideo.load();
             }
 
-            const captionMarkup = (isCaseStudy && activeCaption) ? `
+            const captionMarkup = `
                 <div class="lightbox-media-caption" role="status" aria-live="polite" aria-label="Media caption">
-                    <span class="caption-icon" aria-hidden="true">${renderIcon('chevron-right')}</span>
-                    <span class="caption-text">${activeCaption}</span>
+                    ${roleBadgeMarkup}
+                    ${(isCaseStudy && activeCaption) ? `
+                        <span class="caption-icon" aria-hidden="true">${renderIcon('chevron-right')}</span>
+                        <span class="caption-text">${activeCaption}</span>
+                    ` : ''}
                 </div>
-            ` : '';
+            `;
 
             if (isVideo) {
                 mediaWrapper.innerHTML = `
@@ -2102,35 +2142,46 @@ class ArchPortfolio {
                             btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
                         }
                     });
+                    requestAnimationFrame(() => this.updateSubnavScrollHints());
+                    setTimeout(() => this.updateSubnavScrollHints(), 320);
                 } else {
                     const activeElementWasSubnav = subnavContainer.contains(document.activeElement);
                     subnavContainer.style.display = 'block';
                     subnavContainer.innerHTML = `
                         <div class="lightbox-subnav-bar" role="tablist" aria-label="Case study views">
                             <span class="lightbox-subnav-label"><span class="terminal-prompt-char" aria-hidden="true">&gt;</span> VIEWS [${item.media.length}]:</span>
-                            <div class="lightbox-subnav-strip">
-                                ${item.media.map((sub, idx) => {
+                            <div class="lightbox-subnav-strip-wrap">
+                                <div class="lightbox-subnav-strip">
+                                    ${item.media.map((sub, idx) => {
                         const isActive = idx === this.currentCaseStudySubIndex;
                         const isSubVid = sub.type === 'video' || (typeof sub.full === 'string' && sub.full.endsWith('.mp4'));
                         const subThumb = sub.thumb || item.coverThumb || sub.full;
                         const subTitle = sub.caption || `View ${idx + 1}`;
                         return `
-                                        <button type="button" 
-                                                role="tab"
-                                                class="lightbox-subnav-item ${isActive ? 'active' : ''}${isSubVid ? ' is-video' : ''}" 
-                                                aria-selected="${isActive ? 'true' : 'false'}"
-                                                aria-current="${isActive ? 'true' : 'false'}"
-                                                aria-label="View ${idx + 1} of ${item.media.length}${isSubVid ? ' (Video clip)' : ''}: ${subTitle}${isActive ? ' (currently selected)' : ''}"
-                                                onclick="window.portfolio && window.portfolio.setCaseStudySubIndex(${idx})">
-                                            <img src="${subThumb}" alt="" class="subnav-thumb" loading="lazy">
-                                            <span class="subnav-badge" aria-hidden="true">${isSubVid ? renderIcon('play') : (idx + 1)}</span>
-                                            <span class="subnav-title">${subTitle}</span>
-                                        </button>
-                                    `;
+                                            <button type="button" 
+                                                    role="tab"
+                                                    class="lightbox-subnav-item ${isActive ? 'active' : ''}${isSubVid ? ' is-video' : ''}" 
+                                                    aria-selected="${isActive ? 'true' : 'false'}"
+                                                    aria-current="${isActive ? 'true' : 'false'}"
+                                                    aria-label="View ${idx + 1} of ${item.media.length}${isSubVid ? ' (Video clip)' : ''}: ${subTitle}${isActive ? ' (currently selected)' : ''}"
+                                                    onclick="window.portfolio && window.portfolio.setCaseStudySubIndex(${idx})">
+                                                <img src="${subThumb}" alt="" class="subnav-thumb" loading="lazy">
+                                                <span class="subnav-badge" aria-hidden="true">${isSubVid ? renderIcon('play') : (idx + 1)}</span>
+                                                <span class="subnav-title">${subTitle}</span>
+                                            </button>
+                                        `;
                     }).join('')}
+                                </div>
                             </div>
                         </div>
                     `;
+
+                    const newStrip = subnavContainer.querySelector('.lightbox-subnav-strip');
+                    if (newStrip) {
+                        newStrip.addEventListener('scroll', () => this.updateSubnavScrollHints(), { passive: true });
+                    }
+                    requestAnimationFrame(() => this.updateSubnavScrollHints());
+                    setTimeout(() => this.updateSubnavScrollHints(), 320);
 
                     const initialActiveBtn = subnavContainer.querySelectorAll('.lightbox-subnav-item')[this.currentCaseStudySubIndex];
                     if (initialActiveBtn && typeof initialActiveBtn.scrollIntoView === 'function') {
@@ -2157,7 +2208,10 @@ class ArchPortfolio {
             if (subitemInfo && activeCaption) {
                 subitemInfo.innerHTML = `
                     <span class="subitem-label"><span aria-hidden="true">${renderIcon('camera')}</span> ACTIVE VIEW [${this.currentCaseStudySubIndex + 1}/${item.media.length}]:</span>
-                    <span class="subitem-caption">${activeCaption}</span>
+                    <div class="subitem-caption-row">
+                        <span class="subitem-caption">${activeCaption}</span>
+                        ${roleBadgeMarkup}
+                    </div>
                 `;
             }
             return;
@@ -2170,20 +2224,42 @@ class ArchPortfolio {
             relatedProjectInfo = this.data.portfolio.projects.find(p => p.id === item.relatedProject);
         }
 
-        const hasValidPrompt = Boolean(
-            item.prompt &&
-            typeof item.prompt === 'string' &&
-            item.prompt.trim() !== '' &&
-            !item.prompt.trim().startsWith('[TODO')
+        const allGalleryItems = Array.isArray(this.data && this.data.gallery)
+            ? this.data.gallery
+            : (this.data && this.data.gallery && Array.isArray(this.data.gallery.items) ? this.data.gallery.items : []);
+        const isRealPrompt = (entry) => Boolean(
+            entry &&
+            typeof entry.prompt === 'string' &&
+            entry.prompt.trim() !== '' &&
+            !entry.prompt.trim().startsWith('[TODO')
         );
+        const realPromptCount = allGalleryItems.filter(isRealPrompt).length;
+        const hasValidPrompt = isRealPrompt(item);
         const isLongPrompt = hasValidPrompt && item.prompt.length > 90;
         const promptSummary = hasValidPrompt ? (isLongPrompt ? item.prompt.slice(0, 90) + '...' : item.prompt) : '';
-        const isConcealed = this.promptRevealMode && !this.isPromptRevealedInModal;
+        const isConcealed = (realPromptCount >= 3) && this.promptRevealMode && !this.isPromptRevealedInModal;
         const itemTags = Array.isArray(item.tags)
             ? item.tags
             : (typeof item.tags === 'string' && item.tags.trim() ? [item.tags.trim()] : []);
 
+        const escapeText = (value) => String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        const workflowText = (typeof item.workflow === 'string' && item.workflow.trim() !== '')
+            ? item.workflow.trim()
+            : '';
+
         if (metaPanel) {
+            const isCompactPanel = !hasValidPrompt && !workflowText && !item.relatedProject;
+            metaPanel.classList.toggle('is-compact', isCompactPanel);
+            const lightboxBody = metaPanel.closest('.lightbox-body');
+            if (lightboxBody) {
+                lightboxBody.classList.toggle('has-compact-meta', isCompactPanel);
+            }
+
             metaPanel.innerHTML = `
                 <div class="lightbox-meta-header">
                     <h3 class="lightbox-title" id="lightbox-item-title">${item.title}</h3>
@@ -2193,9 +2269,16 @@ class ArchPortfolio {
                 ${isCaseStudy && activeCaption ? `
                     <div class="lightbox-subitem-info">
                         <span class="subitem-label"><span aria-hidden="true">${renderIcon('camera')}</span> ACTIVE VIEW [${this.currentCaseStudySubIndex + 1}/${item.media.length}]:</span>
-                        <span class="subitem-caption">${activeCaption}</span>
+                        <div class="subitem-caption-row">
+                            <span class="subitem-caption">${activeCaption}</span>
+                            ${roleBadgeMarkup}
+                        </div>
                     </div>
-                ` : ''}
+                ` : `
+                    <div class="lightbox-single-role-row">
+                        ${roleBadgeMarkup}
+                    </div>
+                `}
 
                 <div class="lightbox-meta-row">
                     <span class="lightbox-meta-item">${renderIcon('wrench')} <strong>Tool:</strong> ${item.tool || 'N/A'}</span>
@@ -2208,11 +2291,18 @@ class ArchPortfolio {
                     </div>
                 ` : ''}
 
+                ${workflowText ? `
+                    <div class="lightbox-workflow-section">
+                        <div class="workflow-label">${renderIcon('layers')} WORKFLOW</div>
+                        <p class="workflow-text">${escapeText(workflowText)}</p>
+                    </div>
+                ` : ''}
+
                 ${hasValidPrompt ? `
                     <div class="lightbox-prompt-section">
                         <div class="prompt-header-row">
                             <div class="prompt-label-group">
-                                <span class="prompt-label">${renderIcon('bot')} PROMPT LOGIC:</span>
+                                <span class="prompt-label">${renderIcon('bot')} PROMPT:</span>
                             </div>
                             <div class="prompt-actions-group">
                                 <button id="copy-prompt-btn" 
@@ -2228,7 +2318,7 @@ class ArchPortfolio {
                                             type="button" 
                                             aria-expanded="${this.isPromptExpanded ? 'true' : 'false'}"
                                             onclick="window.portfolio && window.portfolio.togglePromptDetails()">
-                                        <span id="prompt-toggle-text">${this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide prompt details` : `${renderIcon('chevron-right')} Behind the image / Full details`}</span>
+                                        <span id="prompt-toggle-text">${this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide full prompt` : `${renderIcon('chevron-right')} Read full prompt`}</span>
                                     </button>
                                 ` : ''}
                             </div>
@@ -2236,14 +2326,14 @@ class ArchPortfolio {
 
                         ${isConcealed ? `
                             <div class="prompt-guess-box" id="prompt-guess-box">
-                                <div class="guess-badge">${renderIcon('gamepad-2')} GUESS THE PROMPT MODE</div>
-                                <div class="guess-instruction">Prompt hidden behind encrypted barrier. Can you deduce the generation prompt?</div>
+                                <div class="guess-badge">${renderIcon('gamepad-2')} GUESS MODE</div>
+                                <div class="guess-instruction">Prompt hidden. Try guessing how this was made before revealing it.</div>
                                 <button type="button" 
                                         class="reveal-prompt-btn" 
                                         id="reveal-prompt-btn"
                                         onclick="window.portfolio && window.portfolio.revealPromptInLightbox(this)"
-                                        aria-label="Reveal the hidden AI generation prompt">
-                                    ${renderIcon('eye')} REVEAL PROMPT // [DECRYPT]
+                                        aria-label="Show the generation prompt">
+                                    ${renderIcon('eye')} Show prompt
                                 </button>
                             </div>
                             <div id="lightbox-prompt-container" class="lightbox-prompt-container prompt-hidden-mode ${this.isPromptExpanded ? 'expanded' : ''}" style="display: none;">
@@ -2252,7 +2342,7 @@ class ArchPortfolio {
                                 
                                 ${item.negativePrompt ? `
                                     <div class="negative-prompt-block">
-                                        <span class="negative-prompt-label">${renderIcon('ban')} Negative Prompt:</span>
+                                        <span class="negative-prompt-label">${renderIcon('ban')} Avoid (negative prompt):</span>
                                         <div class="negative-prompt-text">${item.negativePrompt}</div>
                                     </div>
                                 ` : ''}
@@ -2264,7 +2354,7 @@ class ArchPortfolio {
                                 
                                 ${item.negativePrompt ? `
                                     <div class="negative-prompt-block">
-                                        <span class="negative-prompt-label">${renderIcon('ban')} Negative Prompt:</span>
+                                        <span class="negative-prompt-label">${renderIcon('ban')} Avoid (negative prompt):</span>
                                         <div class="negative-prompt-text">${item.negativePrompt}</div>
                                     </div>
                                 ` : ''}
@@ -2292,6 +2382,16 @@ class ArchPortfolio {
                         </button>
                     </div>
                 ` : '')}
+
+                <div class="lightbox-contact-section">
+                    <button type="button"
+                            class="lightbox-contact-link-btn"
+                            onclick="window.portfolio && window.portfolio.navigateToContactFromLightbox()"
+                            aria-label="Close gallery viewer and open contact section">
+                        <span class="contact-link-icon" aria-hidden="true">${renderIcon('mail')}</span>
+                        <span>[ Contact about similar work ]</span>
+                    </button>
+                </div>
             `;
         }
     }
