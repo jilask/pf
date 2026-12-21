@@ -538,8 +538,15 @@ function renderSection(sectionType, data) {
             const currentCategory = (portfolio && portfolio.galleryFilterCategory) ? portfolio.galleryFilterCategory : 'all';
             const selectedTags = (portfolio && portfolio.gallerySelectedTags) ? Array.from(portfolio.gallerySelectedTags) : [];
             const currentSort = (portfolio && portfolio.gallerySortOption) ? portfolio.gallerySortOption : 'featured-first';
-            const promptRevealMode = portfolio ? !!portfolio.promptRevealMode : true;
+            const promptRevealMode = portfolio ? !!portfolio.promptRevealMode : false;
             const visibleCount = (portfolio && portfolio.galleryVisibleCount) ? portfolio.galleryVisibleCount : 12;
+            const realPromptCount = allItems.filter(entry => (
+                entry &&
+                typeof entry.prompt === 'string' &&
+                entry.prompt.trim() !== '' &&
+                !entry.prompt.trim().startsWith('[TODO')
+            )).length;
+            const showGuessModeToggle = realPromptCount >= 3;
 
             const filteredItems = (portfolio && typeof portfolio.getFilteredAndSortedGalleryItems === 'function')
                 ? portfolio.getFilteredAndSortedGalleryItems()
@@ -637,18 +644,20 @@ function renderSection(sectionType, data) {
                                     </select>
                                 </div>
 
+                                ${showGuessModeToggle ? `
                                 <!-- Prompt Reveal Toggle Switch -->
                                 <div class="gallery-reveal-toggle-wrap">
-                                    <label class="gallery-reveal-toggle" title="Toggle prompt guessing mode: conceal prompts in viewer behind a reveal button">
+                                    <label class="gallery-reveal-toggle" title="Hide prompts initially in the viewer so you can guess before revealing them">
                                         <input type="checkbox" 
                                                id="prompt-reveal-checkbox" 
                                                ${promptRevealMode ? 'checked' : ''}
                                                onchange="window.portfolio && window.portfolio.togglePromptRevealMode(this.checked)"
-                                               aria-label="Prompt Reveal Mode: hide prompts initially in lightbox">
+                                               aria-label="Guess Mode: hide prompts initially in lightbox">
                                         <span class="toggle-slider" aria-hidden="true"></span>
                                         <span class="toggle-text"><span class="toggle-icon" aria-hidden="true">${renderIcon('eye')}</span> Guess Mode</span>
                                     </label>
                                 </div>
+                                ` : ''}
                             </div>
                         </div>
 
