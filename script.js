@@ -422,7 +422,7 @@ class ArchPortfolio {
                 return { frame: 2, status: "Oh hey! Click to say hello!" };
             }
             if (isBurst) {
-                return { frame: 12, status: `${renderIcon('activity')} Whoa, slow down! You're clicking way too fast for me!` };
+                return { frame: 12, status: `${renderIcon('activity')} High load: catching up...` };
             }
             if (isDormant) {
                 return { frame: 8, status: `${renderIcon('moon')} I'm nodding off for a bit... poke me if you need me!` };
