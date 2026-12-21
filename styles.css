@@ -3798,21 +3798,34 @@ button {
     }
 
     .gallery-filter-bar {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
         gap: 6px;
         width: 100%;
+        padding: 2px 0 4px 0;
+        scrollbar-width: thin;
+        scroll-snap-type: x proximity;
+        box-sizing: border-box;
+    }
+
+    .gallery-filter-bar > .controls-section-label {
+        display: none;
     }
 
     .gallery-filter-btn {
         min-height: 44px;
+        flex-shrink: 0;
+        white-space: nowrap;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         font-size: 11px;
         font-weight: 600;
-        padding: 8px 6px;
+        padding: 8px 12px;
         border-radius: 4px;
+        scroll-snap-align: start;
         box-sizing: border-box;
         text-align: center;
     }
@@ -4088,11 +4101,6 @@ button {
     .gallery-load-more-btn {
         font-size: 11px;
         letter-spacing: 0.2px;
-    }
-
-    .gallery-filter-bar {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 6px;
     }
 
     .gallery-controls-right {

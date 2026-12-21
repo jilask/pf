@@ -1248,6 +1248,9 @@ class ArchPortfolio {
 
         requestAnimationFrame(() => {
             sectionElement.classList.add('active');
+            if (section === 'gallery') {
+                this.scrollActiveGalleryCategoryIntoView();
+            }
         });
     }
 
@@ -1540,10 +1543,20 @@ class ArchPortfolio {
         return items;
     }
 
+    scrollActiveGalleryCategoryIntoView() {
+        if (window.innerWidth >= 768) return;
+        const bar = document.querySelector('.gallery-filter-bar');
+        const activeBtn = bar ? bar.querySelector('.gallery-filter-btn.active') : null;
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+            activeBtn.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' });
+        }
+    }
+
     setGalleryCategory(category) {
         this.galleryFilterCategory = category || 'all';
         this.galleryVisibleCount = this.galleryPageSize;
         this.updateGalleryDisplay();
+        this.scrollActiveGalleryCategoryIntoView();
     }
 
     toggleGalleryTag(tag) {
