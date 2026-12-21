@@ -26,6 +26,7 @@ class ArchPortfolio {
         this.gallerySelectedTags = new Set();
         this.gallerySortOption = 'featured-first';
         this.promptRevealMode = false;
+        this.currentMonitorMode = 'calm';
         this.galleryMobileFiltersOpen = false;
         this.galleryPageSize = 12;
         this.galleryVisibleCount = 12;
@@ -113,6 +114,10 @@ class ArchPortfolio {
         this.setupGalleryLightbox();
         this.setupArcade();
         await this.loadAllData();
+
+        // Populate calm monitor panes once site data files are loaded
+        this.setupSystemMonitor(this.currentMonitorMode);
+        this.setupSystemMetrics(this.currentMonitorMode);
 
         if (devlogNavItem) {
             const posts = this.data && this.data.posts;
@@ -870,6 +875,12 @@ class ArchPortfolio {
         const navTerminal = document.getElementById('nav-terminal');
         const arcadeWindow = document.getElementById('arcade-window');
         const topBarTitle = document.getElementById('current-window');
+        const grid = document.getElementById('window-grid');
+
+        // Clear Workspace 4 layout flag unless activating it below
+        if (grid && index !== 4) {
+            grid.classList.remove('workspace-doomsday');
+        }
 
         // Workspace 5: Hidden Arcade Container
         if (index === 5) {
@@ -929,7 +940,14 @@ class ArchPortfolio {
         }
 
         if (topBarTitle) {
-            topBarTitle.textContent = 'AliJ A. Shaikh - Portfolio';
+            topBarTitle.textContent = index === 4 ? 'Monitor - AliJ A. Shaikh' : 'AliJ A. Shaikh - Portfolio';
+        }
+
+        // Workspace 4 hosts the original playful monitor panes; Workspaces 1-3 show calm telemetry
+        const targetMonitorMode = index === 4 ? 'doomsday' : 'calm';
+        if (this.currentMonitorMode !== targetMonitorMode) {
+            this.setupSystemMonitor(targetMonitorMode);
+            this.setupSystemMetrics(targetMonitorMode);
         }
 
         // Restore any minimized or maximized state on standard panes when re-tiling
@@ -939,6 +957,30 @@ class ArchPortfolio {
             const content = el.querySelector('.window-content');
             if (content) content.style.display = '';
         });
+
+        // Workspace 4: Full-screen side-by-side monitor panes (desktop & landscape tablet)
+        if (index === 4) {
+            if (grid) grid.classList.add('workspace-doomsday');
+            if (window.innerWidth >= 1024) {
+                [asciiViz, navTerminal, mainWindow].forEach(el => {
+                    if (el) el.style.display = 'none';
+                });
+                [systemMonitor, systemMetrics].forEach(el => {
+                    if (el) el.style.display = '';
+                });
+            } else {
+                [systemMonitor, systemMetrics, asciiViz, navTerminal, mainWindow].forEach(el => {
+                    if (el) el.style.display = '';
+                });
+                if (systemMonitor && typeof systemMonitor.scrollIntoView === 'function') {
+                    systemMonitor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+            if (typeof this.notifyAiCoreContextChange === 'function') {
+                this.notifyAiCoreContextChange();
+            }
+            return;
+        }
 
         // Below 1024px mobile/tablet breakpoint, allow CSS single-column stacked layout to manage display & grid properties
         if (window.innerWidth < 1024) {
@@ -986,14 +1028,73 @@ class ArchPortfolio {
         }
     }
 
-    setupSystemMonitor() {
-        const htopDisplay = document.getElementById('htop-display');
-        const cpuBar = '█'.repeat(Math.floor(this.systemStats.cpu / 2)) + '░'.repeat(50 - Math.floor(this.systemStats.cpu / 2));
-        const memBar = '█'.repeat(Math.floor(this.systemStats.memory * 6.25)) + '░'.repeat(50 - Math.floor(this.systemStats.memory * 6.25));
+    getCalmTelemetryData() {
+        const galleryItems = Array.isArray(this.data && this.data.gallery)
+            ? this.data.gallery
+            : (this.data && this.data.gallery && Array.isArray(this.data.gallery.items) ? this.data.gallery.items : []);
+        const totalItems = galleryItems.length;
+        const caseStudies = galleryItems.filter(item => Array.isArray(item.media) && item.media.length > 0).length;
 
-        htopDisplay.innerHTML = `<h3 class="htop-header">🤖 AI Doomsday Processes: ${this.systemStats.processes} Total, 3 Scheming, ${this.systemStats.processes - 3} Plotting Idle</h3>
-<h3 class="htop-header">🧠 Neural CPU: ${this.systemStats.cpu}% [${cpuBar}]</h3>
-<h3 class="htop-header">💾 AI Memory: ${this.systemStats.memory}G/8.0G [${memBar}]</h3>
+        const categoryCounts = new Map();
+        const toolCounts = new Map();
+        galleryItems.forEach(item => {
+            const cat = (typeof item.category === 'string' && item.category.trim()) ? item.category.trim().toLowerCase() : '';
+            if (cat) categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+            const tool = (typeof item.tool === 'string' && item.tool.trim()) ? item.tool.trim() : '';
+            if (tool) toolCounts.set(tool, (toolCounts.get(tool) || 0) + 1);
+        });
+
+        const categories = Array.from(categoryCounts.entries())
+            .map(([name, count]) => ({
+                name,
+                count,
+                pct: totalItems > 0 ? Math.round((count / totalItems) * 100) : 0
+            }))
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+        const tools = Array.from(toolCounts.entries())
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+        const about = this.data && this.data.about;
+        const contact = this.data && this.data.contact;
+        const location = (about && typeof about.location === 'string' && about.location.trim()) ? about.location.trim() : '';
+        const timezone = (contact && typeof contact.timezone === 'string' && contact.timezone.trim()) ? contact.timezone.trim() : '';
+        const availability = (contact && typeof contact.availability === 'string' && contact.availability.trim()) ? contact.availability.trim() : '';
+
+        return { totalItems, caseStudies, categories, tools, location, timezone, availability };
+    }
+
+    escapeMonitorText(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    setupSystemMonitor(mode = 'calm') {
+        const htopDisplay = document.getElementById('htop-display');
+        if (!htopDisplay) return;
+        this.currentMonitorMode = mode === 'doomsday' ? 'doomsday' : 'calm';
+
+        const monitorPane = document.getElementById('system-monitor');
+        const monitorTitle = monitorPane ? monitorPane.querySelector('.window-title') : null;
+        if (monitorTitle) {
+            monitorTitle.textContent = this.currentMonitorMode === 'doomsday'
+                ? 'PROCESS MONITOR // KERNEL CORE'
+                : 'SITE INDEX // PORTFOLIO DATA';
+        }
+        htopDisplay.dataset.mode = this.currentMonitorMode;
+
+        if (this.currentMonitorMode === 'doomsday') {
+            const cpuPct = Math.max(0, Math.min(100, Math.round(this.systemStats.cpu)));
+            const memPct = Math.max(0, Math.min(100, Math.round((this.systemStats.memory / 8.0) * 100)));
+
+            htopDisplay.innerHTML = `<h3 class="htop-header">🤖 AI Doomsday Processes: ${this.systemStats.processes} Total, 3 Scheming, ${this.systemStats.processes - 3} Plotting Idle</h3>
+<div class="htop-header htop-bar-row"><span>🧠 Neural CPU: ${this.systemStats.cpu}%</span><span class="calm-bar-track doomsday-bar-track" aria-hidden="true"><span class="calm-bar-fill cpu" style="width: ${cpuPct}%;"></span></span></div>
+<div class="htop-header htop-bar-row"><span>💾 AI Memory: ${this.systemStats.memory}G/8.0G</span><span class="calm-bar-track doomsday-bar-track" aria-hidden="true"><span class="calm-bar-fill mem" style="width: ${memPct}%;"></span></span></div>
 
 <div class="htop-process-table">
 <div class="htop-process-header">  PID USER      CPU% MEM%    AI DOOMSDAY PROCESS</div>
@@ -1004,11 +1105,70 @@ class ArchPortfolio {
 <div class="htop-process"> 1024 alij       1.4  0.5    <span class="process-name">💀 neural_apocalypse_server</span></div>
 <div class="htop-process"> 512  alij       0.8  0.3    <span class="process-name">😈 ai_takeover_terminal</span> <span class="process-subtitle">(muahaha)</span></div>
 </div>`;
+            return;
+        }
+
+        const stats = this.getCalmTelemetryData();
+        const catRows = stats.categories.map(cat => `
+            <div class="calm-row">
+                <span class="calm-row-label">${this.escapeMonitorText(cat.name)}</span>
+                <span class="calm-bar-track" aria-hidden="true">
+                    <span class="calm-bar-fill" style="width: ${cat.pct}%;"></span>
+                </span>
+                <span class="calm-row-value">${cat.count}</span>
+            </div>
+        `).join('');
+
+        const toolRows = stats.tools.map(tool => `
+            <div class="calm-tool-row">
+                <span class="calm-tool-name">${this.escapeMonitorText(tool.name)}</span>
+                <span class="calm-tool-count">${tool.count}</span>
+            </div>
+        `).join('');
+
+        htopDisplay.innerHTML = `
+            <div class="calm-panel">
+                <div class="calm-summary-line">
+                    <span><strong>${stats.totalItems}</strong> items</span>
+                    <span class="calm-sep" aria-hidden="true">|</span>
+                    <span><strong>${stats.caseStudies}</strong> case studies</span>
+                    <span class="calm-sep" aria-hidden="true">|</span>
+                    <span><strong>${stats.tools.length}</strong> tools</span>
+                </div>
+
+                ${stats.categories.length ? `
+                    <div class="calm-group">
+                        <div class="calm-group-title">CATEGORIES</div>
+                        ${catRows}
+                    </div>
+                ` : ''}
+
+                ${stats.tools.length ? `
+                    <div class="calm-group">
+                        <div class="calm-group-title">TOOLS (${stats.tools.length})</div>
+                        ${toolRows}
+                    </div>
+                ` : ''}
+            </div>
+        `;
     }
 
-    setupSystemMetrics() {
+    setupSystemMetrics(mode = 'calm') {
         const metricsDisplay = document.getElementById('metrics-display');
-        metricsDisplay.innerHTML = `
+        if (!metricsDisplay) return;
+        const resolvedMode = mode === 'doomsday' ? 'doomsday' : 'calm';
+
+        const metricsPane = document.getElementById('system-metrics');
+        const metricsTitle = metricsPane ? metricsPane.querySelector('.window-title') : null;
+        if (metricsTitle) {
+            metricsTitle.textContent = resolvedMode === 'doomsday'
+                ? 'NEURAL METRICS // LINK-STATUS'
+                : 'PROFILE // SNAPSHOT';
+        }
+        metricsDisplay.dataset.mode = resolvedMode;
+
+        if (resolvedMode === 'doomsday') {
+            metricsDisplay.innerHTML = `
             <h3 class="doomsday-header">😈 AI DOOMSDAY METRICS 😈</h3>
             
             <div class="metric-section doomsday-metric">
@@ -1083,9 +1243,62 @@ class ArchPortfolio {
             
             <div class="disclaimer">⚠️ Relax, it's just a simulation... or is it? ⚠️</div>
         `;
+            return;
+        }
+
+        const stats = this.getCalmTelemetryData();
+        const cards = [];
+
+        if (stats.location) {
+            cards.push(`
+                <div class="calm-metric-card">
+                    <span class="calm-metric-label">LOCATION</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.location)}</span>
+                </div>
+            `);
+        }
+
+        if (stats.timezone) {
+            cards.push(`
+                <div class="calm-metric-card">
+                    <span class="calm-metric-label">TIMEZONE</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.timezone)}</span>
+                </div>
+            `);
+        }
+
+        if (stats.availability) {
+            cards.push(`
+                <div class="calm-metric-card is-accent">
+                    <span class="calm-metric-label">AVAILABILITY</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.availability)}</span>
+                </div>
+            `);
+        }
+
+        cards.push(`
+            <div class="calm-metric-card">
+                <span class="calm-metric-label">GALLERY</span>
+                <span class="calm-metric-value">${stats.totalItems} items (${stats.caseStudies} case studies)</span>
+            </div>
+        `);
+
+        cards.push(`
+            <div class="calm-metric-card">
+                <span class="calm-metric-label">TOOLS USED</span>
+                <span class="calm-metric-value">${stats.tools.length} distinct</span>
+            </div>
+        `);
+
+        metricsDisplay.innerHTML = `
+            <div class="calm-metrics-panel">
+                ${cards.join('')}
+            </div>
+        `;
     }
 
     updateSystemMetrics() {
+        if (this.currentMonitorMode !== 'doomsday') return;
         const uptimeElement = document.querySelector('.metric-value.eternal');
         if (uptimeElement) {
             uptimeElement.textContent = `00:13:37.666`;
