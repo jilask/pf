@@ -115,6 +115,10 @@ class ArchPortfolio {
         this.setupArcade();
         await this.loadAllData();
 
+        // Populate calm monitor panes once site data files are loaded
+        this.setupSystemMonitor(this.currentMonitorMode);
+        this.setupSystemMetrics(this.currentMonitorMode);
+
         if (devlogNavItem) {
             const posts = this.data && this.data.posts;
             devlogNavItem.hidden = !Array.isArray(posts) || posts.length < 2;
@@ -987,6 +991,52 @@ class ArchPortfolio {
         }
     }
 
+    getCalmTelemetryData() {
+        const galleryItems = Array.isArray(this.data && this.data.gallery)
+            ? this.data.gallery
+            : (this.data && this.data.gallery && Array.isArray(this.data.gallery.items) ? this.data.gallery.items : []);
+        const totalItems = galleryItems.length;
+        const caseStudies = galleryItems.filter(item => Array.isArray(item.media) && item.media.length > 0).length;
+
+        const categoryCounts = new Map();
+        const toolCounts = new Map();
+        galleryItems.forEach(item => {
+            const cat = (typeof item.category === 'string' && item.category.trim()) ? item.category.trim().toLowerCase() : '';
+            if (cat) categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+            const tool = (typeof item.tool === 'string' && item.tool.trim()) ? item.tool.trim() : '';
+            if (tool) toolCounts.set(tool, (toolCounts.get(tool) || 0) + 1);
+        });
+
+        const categories = Array.from(categoryCounts.entries())
+            .map(([name, count]) => ({
+                name,
+                count,
+                pct: totalItems > 0 ? Math.round((count / totalItems) * 100) : 0
+            }))
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+        const tools = Array.from(toolCounts.entries())
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+        const about = this.data && this.data.about;
+        const contact = this.data && this.data.contact;
+        const location = (about && typeof about.location === 'string' && about.location.trim()) ? about.location.trim() : '';
+        const timezone = (contact && typeof contact.timezone === 'string' && contact.timezone.trim()) ? contact.timezone.trim() : '';
+        const availability = (contact && typeof contact.availability === 'string' && contact.availability.trim()) ? contact.availability.trim() : '';
+
+        return { totalItems, caseStudies, categories, tools, location, timezone, availability };
+    }
+
+    escapeMonitorText(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     setupSystemMonitor(mode = 'calm') {
         const htopDisplay = document.getElementById('htop-display');
         if (!htopDisplay) return;
@@ -1021,7 +1071,49 @@ class ArchPortfolio {
             return;
         }
 
-        htopDisplay.innerHTML = '';
+        const stats = this.getCalmTelemetryData();
+        const catRows = stats.categories.map(cat => `
+            <div class="calm-row">
+                <span class="calm-row-label">${this.escapeMonitorText(cat.name)}</span>
+                <span class="calm-bar-track" aria-hidden="true">
+                    <span class="calm-bar-fill" style="width: ${cat.pct}%;"></span>
+                </span>
+                <span class="calm-row-value">${cat.count}</span>
+            </div>
+        `).join('');
+
+        const toolRows = stats.tools.map(tool => `
+            <div class="calm-tool-row">
+                <span class="calm-tool-name">${this.escapeMonitorText(tool.name)}</span>
+                <span class="calm-tool-count">${tool.count}</span>
+            </div>
+        `).join('');
+
+        htopDisplay.innerHTML = `
+            <div class="calm-panel">
+                <div class="calm-summary-line">
+                    <span><strong>${stats.totalItems}</strong> items</span>
+                    <span class="calm-sep" aria-hidden="true">|</span>
+                    <span><strong>${stats.caseStudies}</strong> case studies</span>
+                    <span class="calm-sep" aria-hidden="true">|</span>
+                    <span><strong>${stats.tools.length}</strong> tools</span>
+                </div>
+
+                ${stats.categories.length ? `
+                    <div class="calm-group">
+                        <div class="calm-group-title">CATEGORIES</div>
+                        ${catRows}
+                    </div>
+                ` : ''}
+
+                ${stats.tools.length ? `
+                    <div class="calm-group">
+                        <div class="calm-group-title">TOOLS (${stats.tools.length})</div>
+                        ${toolRows}
+                    </div>
+                ` : ''}
+            </div>
+        `;
     }
 
     setupSystemMetrics(mode = 'calm') {
@@ -1117,7 +1209,55 @@ class ArchPortfolio {
             return;
         }
 
-        metricsDisplay.innerHTML = '';
+        const stats = this.getCalmTelemetryData();
+        const cards = [];
+
+        if (stats.location) {
+            cards.push(`
+                <div class="calm-metric-card">
+                    <span class="calm-metric-label">LOCATION</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.location)}</span>
+                </div>
+            `);
+        }
+
+        if (stats.timezone) {
+            cards.push(`
+                <div class="calm-metric-card">
+                    <span class="calm-metric-label">TIMEZONE</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.timezone)}</span>
+                </div>
+            `);
+        }
+
+        if (stats.availability) {
+            cards.push(`
+                <div class="calm-metric-card is-accent">
+                    <span class="calm-metric-label">AVAILABILITY</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.availability)}</span>
+                </div>
+            `);
+        }
+
+        cards.push(`
+            <div class="calm-metric-card">
+                <span class="calm-metric-label">GALLERY</span>
+                <span class="calm-metric-value">${stats.totalItems} items (${stats.caseStudies} case studies)</span>
+            </div>
+        `);
+
+        cards.push(`
+            <div class="calm-metric-card">
+                <span class="calm-metric-label">TOOLS USED</span>
+                <span class="calm-metric-value">${stats.tools.length} distinct</span>
+            </div>
+        `);
+
+        metricsDisplay.innerHTML = `
+            <div class="calm-metrics-panel">
+                ${cards.join('')}
+            </div>
+        `;
     }
 
     updateSystemMetrics() {
