@@ -2231,6 +2231,13 @@ class ArchPortfolio {
             : '';
 
         if (metaPanel) {
+            const isCompactPanel = !hasValidPrompt && !workflowText && !item.relatedProject;
+            metaPanel.classList.toggle('is-compact', isCompactPanel);
+            const lightboxBody = metaPanel.closest('.lightbox-body');
+            if (lightboxBody) {
+                lightboxBody.classList.toggle('has-compact-meta', isCompactPanel);
+            }
+
             metaPanel.innerHTML = `
                 <div class="lightbox-meta-header">
                     <h3 class="lightbox-title" id="lightbox-item-title">${item.title}</h3>

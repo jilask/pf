@@ -3403,6 +3403,22 @@ button {
     overflow-y: auto;
 }
 
+.lightbox-meta-panel.is-compact {
+    flex: 0 0 320px;
+    min-width: 280px;
+    max-width: 340px;
+    gap: 12px;
+    justify-content: flex-start;
+}
+
+.lightbox-body.has-compact-meta .lightbox-media-container {
+    flex: 1.75;
+}
+
+.lightbox-meta-panel.is-compact .lightbox-contact-section {
+    margin-top: 4px;
+}
+
 .lightbox-meta-header {
     display: flex;
     align-items: flex-start;
