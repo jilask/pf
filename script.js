@@ -875,6 +875,12 @@ class ArchPortfolio {
         const navTerminal = document.getElementById('nav-terminal');
         const arcadeWindow = document.getElementById('arcade-window');
         const topBarTitle = document.getElementById('current-window');
+        const grid = document.getElementById('window-grid');
+
+        // Clear Workspace 4 layout flag unless activating it below
+        if (grid && index !== 4) {
+            grid.classList.remove('workspace-doomsday');
+        }
 
         // Workspace 5: Hidden Arcade Container
         if (index === 5) {
@@ -934,7 +940,14 @@ class ArchPortfolio {
         }
 
         if (topBarTitle) {
-            topBarTitle.textContent = 'AliJ A. Shaikh - Portfolio';
+            topBarTitle.textContent = index === 4 ? 'Monitor - AliJ A. Shaikh' : 'AliJ A. Shaikh - Portfolio';
+        }
+
+        // Workspace 4 hosts the original playful monitor panes; Workspaces 1-3 show calm telemetry
+        const targetMonitorMode = index === 4 ? 'doomsday' : 'calm';
+        if (this.currentMonitorMode !== targetMonitorMode) {
+            this.setupSystemMonitor(targetMonitorMode);
+            this.setupSystemMetrics(targetMonitorMode);
         }
 
         // Restore any minimized or maximized state on standard panes when re-tiling
@@ -944,6 +957,30 @@ class ArchPortfolio {
             const content = el.querySelector('.window-content');
             if (content) content.style.display = '';
         });
+
+        // Workspace 4: Full-screen side-by-side monitor panes (desktop & landscape tablet)
+        if (index === 4) {
+            if (grid) grid.classList.add('workspace-doomsday');
+            if (window.innerWidth >= 1024) {
+                [asciiViz, navTerminal, mainWindow].forEach(el => {
+                    if (el) el.style.display = 'none';
+                });
+                [systemMonitor, systemMetrics].forEach(el => {
+                    if (el) el.style.display = '';
+                });
+            } else {
+                [systemMonitor, systemMetrics, asciiViz, navTerminal, mainWindow].forEach(el => {
+                    if (el) el.style.display = '';
+                });
+                if (systemMonitor && typeof systemMonitor.scrollIntoView === 'function') {
+                    systemMonitor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+            if (typeof this.notifyAiCoreContextChange === 'function') {
+                this.notifyAiCoreContextChange();
+            }
+            return;
+        }
 
         // Below 1024px mobile/tablet breakpoint, allow CSS single-column stacked layout to manage display & grid properties
         if (window.innerWidth < 1024) {

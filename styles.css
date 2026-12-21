@@ -2564,6 +2564,23 @@ ntent Styling */
     color: var(--accent-blue);
 }
 
+#window-grid.workspace-doomsday {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 1fr !important;
+}
+
+#window-grid.workspace-doomsday #system-monitor {
+    display: flex !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+}
+
+#window-grid.workspace-doomsday #system-metrics {
+    display: flex !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+}
+
 /* Responsive Design */
 @media (max-width: 1400px) {
     #window-grid {
@@ -2795,6 +2812,26 @@ ntent Styling */
     }
 
     #system-metrics {
+        order: 5;
+    }
+
+    #window-grid.workspace-doomsday #system-monitor {
+        order: 1;
+    }
+
+    #window-grid.workspace-doomsday #system-metrics {
+        order: 2;
+    }
+
+    #window-grid.workspace-doomsday #portfolio-window {
+        order: 3;
+    }
+
+    #window-grid.workspace-doomsday #nav-terminal {
+        order: 4;
+    }
+
+    #window-grid.workspace-doomsday #ascii-viz {
         order: 5;
     }
 
