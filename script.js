@@ -891,7 +891,7 @@ class ArchPortfolio {
             }
 
             if (topBarTitle) {
-                topBarTitle.textContent = 'AliJ A. Shaikh - Retro Terminal Arcade (Workspace 5)';
+                topBarTitle.textContent = 'Retro Terminal Arcade';
             }
 
             this.renderArcade();
