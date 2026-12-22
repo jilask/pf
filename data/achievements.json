@@ -1,6 +1,14 @@
 {
   "achievements": [
     {
+      "id": "ach-flux-in-production",
+      "status": "[PARTICIPANT]",
+      "icon": "clapperboard",
+      "title": "FLUX: In Production, AI Film Competition",
+      "titleColor": "var(--accent-orange)",
+      "description": "Participant. Created a 50-second AI trailer for the Encode Club × Black Forest Labs competition, responding to RTL Deutschland's Störtebeker brief. (December 2026)"
+    },
+    {
       "id": "ach-production-ai",
       "status": "[SUCCESS]",
       "icon": "rocket",
