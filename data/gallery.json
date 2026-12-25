@@ -17,49 +17,57 @@
         "type": "image",
         "thumb": "assets/gallery/fashion/jacket/jacket-input-thumb.webp",
         "full": "assets/gallery/fashion/jacket/jacket-input-full.webp",
-        "caption": "Input reference"
+        "caption": "Original product photo (before AI)",
+        "role": "original"
       },
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/jacket/jacket-output-thumb.webp",
         "full": "assets/gallery/fashion/jacket/jacket-output-full.webp",
-        "caption": "Full-body diner editorial shot"
+        "caption": "Full-body diner editorial shot",
+        "role": "ai"
       },
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/jacket/jacket-output2-thumb.webp",
         "full": "assets/gallery/fashion/jacket/jacket-output2-full.webp",
-        "caption": "Seated by the window, afternoon light"
+        "caption": "Seated by the window, afternoon light",
+        "role": "ai"
       },
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/jacket/jacket-output3-thumb.webp",
         "full": "assets/gallery/fashion/jacket/jacket-output3-full.webp",
-        "caption": "Side profile, booth backdrop"
+        "caption": "Side profile, booth backdrop",
+        "role": "ai"
       },
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/jacket/jacket-output4-thumb.webp",
         "full": "assets/gallery/fashion/jacket/jacket-output4-full.webp",
-        "caption": "Standing portrait by the window"
+        "caption": "Standing portrait by the window",
+        "role": "ai"
       },
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/jacket/jacket-output5-thumb.webp",
         "full": "assets/gallery/fashion/jacket/jacket-output5-full.webp",
-        "caption": "Coffee break — close-up detail"
+        "caption": "Coffee break — close-up detail",
+        "role": "ai"
       },
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/jacket/jacket-output6-thumb.webp",
         "full": "assets/gallery/fashion/jacket/jacket-output6-full.webp",
-        "caption": "Wide diner booth composition"
+        "caption": "Wide diner booth composition",
+        "role": "ai"
       },
       {
         "type": "video",
         "thumb": "assets/gallery/fashion/jacket/jacket-video-poster.webp",
         "full": "assets/gallery/fashion/jacket/jacket-video-full.mp4",
-        "caption": "Motion study — diner campaign teaser"
+        "caption": "Motion study — diner campaign teaser",
+        "role": "ai"
       }
     ]
   },
@@ -77,19 +85,21 @@
       "Editorial"
     ],
     "date": "2026-08-30",
-    "featured": false,
+    "featured": true,
     "media": [
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/dress/dress-input-thumb.webp",
         "full": "assets/gallery/fashion/dress/dress-input-full.webp",
-        "caption": "Input reference"
+        "caption": "Original product photo (before AI)",
+        "role": "original"
       },
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/dress/dress-output-thumb.webp",
         "full": "assets/gallery/fashion/dress/dress-output-full.webp",
-        "caption": "Evening editorial — dramatic curtain backdrop"
+        "caption": "Evening editorial — dramatic curtain backdrop",
+        "role": "ai"
       }
     ]
   },
@@ -107,19 +117,21 @@
       "Editorial"
     ],
     "date": "2026-08-30",
-    "featured": false,
+    "featured": true,
     "media": [
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/jumper/jumper-input-thumb.webp",
         "full": "assets/gallery/fashion/jumper/jumper-input-full.webp",
-        "caption": "Input reference"
+        "caption": "Original product photo (before AI)",
+        "role": "original"
       },
       {
         "type": "image",
         "thumb": "assets/gallery/fashion/jumper/jumper-output-thumb.webp",
         "full": "assets/gallery/fashion/jumper/jumper-output-full.webp",
-        "caption": "Evening portrait — warm ambient lounge setting"
+        "caption": "Evening portrait — warm ambient lounge setting",
+        "role": "ai"
       }
     ]
   },
@@ -245,6 +257,25 @@
       "CapCut"
     ],
     "date": "2026-09-21",
-    "featured": true
+    "featured": false
+  },
+  {
+    "id": "stoertebeker-elf-schritte",
+    "title": "Störtebeker: Elf Schritte (Trailer)",
+    "category": "video",
+    "mediaType": "video",
+    "thumb": "assets/gallery/video/stoertebeker-elf-schritte-poster.webp",
+    "full": "assets/gallery/video/stoertebeker-elf-schritte.mp4",
+    "tool": "FLUX Image 3.1 + FLUX Video 3.1",
+    "tags": [
+      "AI Film",
+      "FLUX",
+      "Suno",
+      "CapCut",
+      "Hackathon"
+    ],
+    "date": "2026-12-11",
+    "featured": false,
+    "workflow": "Solo entry for FLUX: In Production (Encode Club × Black Forest Labs), responding to RTL Deutschland's Störtebeker brief. 50-second trailer. Tools: FLUX Image 3 Klein, FLUX Image 3.1, FLUX Video 3 and 3.1, Suno, CapCut, Claude, Gemini."
   }
 ]

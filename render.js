@@ -6,7 +6,7 @@
  * @param {string} type - Card/item type ('project', 'experience', 'achievement', 'metric', 'skill_bar', 'contact_link', 'status_tag', 'tech_tag')
  * @returns {string} HTML markup string
  */
-function renderCard(item, type) {
+function renderCard(item, type, index = -1) {
     switch (type) {
         case 'project':
             return `
@@ -88,14 +88,16 @@ function renderCard(item, type) {
                 </div>
             `;
 
-        case 'contact_link':
+        case 'contact_link': {
+            const relAttr = item.target === '_blank' ? ' rel="noopener noreferrer"' : '';
             return `
-                <a href="${item.url}"${item.target ? ` target="${item.target}"` : ''} class="contact-item" aria-label="${item.label}: ${item.value}">
+                <a href="${item.url}"${item.target ? ` target="${item.target}"` : ''}${relAttr} class="contact-item" aria-label="${item.label}: ${item.value}">
                     <div class="contact-icon" aria-hidden="true">${item.icon ? renderIcon(item.icon) : ''}</div>
                     <div class="contact-label">${item.label}</div>
                     <div class="contact-value">${item.value}</div>
                 </a>
             `;
+        }
 
         case 'status_tag':
             return `<span style="background: ${item.bg}; padding: 4px 12px; border-radius: 12px; font-size: 10px; color: ${item.color}; border: 1px solid ${item.color};">${item.text}</span>`;
@@ -176,6 +178,14 @@ function renderCard(item, type) {
                         ? `View case study: ${item.title} (${item.media.length} views)`
                         : `View details for ${item.title}`));
 
+            const thumbPosToken = '(?:left|center|right|top|bottom|(?:100|[1-9]?\\d)(?:\\.\\d+)?%)';
+            const thumbPosRegex = new RegExp(`^${thumbPosToken}(?:\\s+${thumbPosToken})?$`, 'i');
+            const rawThumbPos = typeof item.thumbPosition === 'string' ? item.thumbPosition.trim() : '';
+            const thumbPosStyle = thumbPosRegex.test(rawThumbPos) ? ` style="object-position: ${rawThumbPos};"` : '';
+
+            const loadingAttr = (index >= 0 && index < 4) ? 'loading="eager"' : 'loading="lazy"';
+            const fetchPriorityAttr = (index >= 0 && index < 2) ? ' fetchpriority="high"' : '';
+
             return `
                 <article class="gallery-card${item.featured ? ' is-featured' : ''}${isVideo ? ' is-video-item' : ''}${isCaseStudy ? ' is-case-study' : ''}" 
                          data-id="${item.id}" 
@@ -191,11 +201,11 @@ function renderCard(item, type) {
                              ${srcsetAttr}
                              ${sizesAttr}
                              alt="${altText}" 
-                             loading="lazy" 
+                             ${loadingAttr}${fetchPriorityAttr}
                              decoding="async"
                              width="400" 
                              height="300" 
-                             class="gallery-thumb"
+                             class="gallery-thumb"${thumbPosStyle}
                              onload="this.classList.add('loaded'); if (this.parentElement) this.parentElement.parentElement ? this.parentElement.classList.remove('skeleton-loading') : null;"
                              onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex'; if (this.parentElement) this.parentElement.classList.remove('skeleton-loading');">
                         <div class="gallery-fallback" style="display: none;" role="img" aria-label="Image failed to load: ${item.title}">
@@ -414,7 +424,64 @@ function renderSection(sectionType, data) {
                 </div>
             `;
 
-        case 'contact':
+        case 'contact': {
+            const resolvedLinks = (Array.isArray(data.social_links) ? data.social_links : [])
+                .filter(link => !(link.type === 'booking' && (!link.url || !/^https?:\/\//i.test(link.url))))
+                .map(link => {
+                    if (link.type === 'booking') {
+                        let fallbackValue = link.value;
+                        if (!fallbackValue && link.url) {
+                            try {
+                                fallbackValue = new URL(link.url).hostname.replace(/^www\./, '');
+                            } catch {
+                                fallbackValue = link.url;
+                            }
+                        }
+                        return {
+                            ...link,
+                            icon: link.icon || 'calendar',
+                            label: link.label || 'Book a call',
+                            value: fallbackValue,
+                            target: link.target || '_blank'
+                        };
+                    }
+                    if (link.icon === 'mail' && data.email) {
+                        return {
+                            ...link,
+                            value: data.email,
+                            url: `mailto:${data.email}`
+                        };
+                    }
+                    if (link.icon === 'linkedin' && link.url) {
+                        try {
+                            const match = new URL(link.url).pathname.match(/^\/in\/([^/]+)/);
+                            if (match && match[1]) {
+                                return { ...link, value: `in/${match[1]}` };
+                            }
+                        } catch {
+                            // Fall back to existing value if URL is malformed
+                        }
+                    }
+                    return link;
+                });
+
+            if (data.booking && data.booking.url && /^https?:\/\//i.test(data.booking.url)) {
+                let bookingValue = data.booking.value;
+                if (!bookingValue) {
+                    try {
+                        bookingValue = new URL(data.booking.url).hostname.replace(/^www\./, '');
+                    } catch {
+                        bookingValue = data.booking.url;
+                    }
+                }
+                resolvedLinks.push({
+                    icon: data.booking.icon || 'calendar',
+                    label: data.booking.label || 'Book a call',
+                    value: bookingValue,
+                    url: data.booking.url,
+                    target: data.booking.target || '_blank'
+                });
+            }
             return `
                 <h2 class="section-title"># Contact Information</h2>
                 <div class="terminal-text" style="margin-top: 16px;">
@@ -424,11 +491,14 @@ function renderSection(sectionType, data) {
                     
                     <div style="margin: 12px 0; padding: 12px; background: rgba(255, 255, 255, 0.03); border-radius: 6px; font-family: 'Fira Code', monospace; font-size: 11px;">
                         <div style="color: var(--text-secondary);"># Contact Details</div>
-                        <div style="margin: 8px 0;">
-                            <span style="color: var(--accent-cyan);">EMAIL:</span> <span style="color: var(--accent-green);">${data.email}</span>
-                        </div>
-                        <div style="margin: 8px 0;">
-                            <span style="color: var(--accent-cyan);">PHONE:</span> <span style="color: var(--accent-green);">${data.phone}</span>
+                        <div class="contact-email-row" style="margin: 8px 0;">
+                            <span style="color: var(--accent-cyan);">EMAIL:</span>
+                            <a href="mailto:${data.email}" class="contact-email-link">${data.email}</a>
+                            <button type="button" class="copy-email-btn" onclick="window.portfolio && window.portfolio.copyEmail(this)" aria-label="Copy email address to clipboard">
+                                <span class="copy-icon" aria-hidden="true">${renderIcon('copy')}</span>
+                                <span class="copy-btn-text">Copy email</span>
+                            </button>
+                            <span id="copy-email-status" class="sr-only" aria-live="polite" aria-atomic="true"></span>
                         </div>
                         <div style="margin: 8px 0;">
                             <span style="color: var(--accent-cyan);">LOCATION:</span> <span style="color: var(--accent-green);">${data.location}</span>
@@ -443,7 +513,7 @@ function renderSection(sectionType, data) {
                     </div>
                     
                     <div class="contact-grid" style="margin-top: 12px;">
-                        ${data.social_links.map(link => renderCard(link, 'contact_link')).join('')}
+                        ${resolvedLinks.map(link => renderCard(link, 'contact_link')).join('')}
                     </div>
                     
                     <div class="command-output" style="margin-top: 16px;">
@@ -460,15 +530,23 @@ function renderSection(sectionType, data) {
                     </div>
                 </div>
             `;
+        }
 
         case 'gallery': {
             const allItems = Array.isArray(data) ? data : (data && data.items ? data.items : []);
             const portfolio = (typeof window !== 'undefined') ? window.portfolio : null;
             const currentCategory = (portfolio && portfolio.galleryFilterCategory) ? portfolio.galleryFilterCategory : 'all';
             const selectedTags = (portfolio && portfolio.gallerySelectedTags) ? Array.from(portfolio.gallerySelectedTags) : [];
-            const currentSort = (portfolio && portfolio.gallerySortOption) ? portfolio.gallerySortOption : 'date-desc';
-            const promptRevealMode = portfolio ? !!portfolio.promptRevealMode : true;
+            const currentSort = (portfolio && portfolio.gallerySortOption) ? portfolio.gallerySortOption : 'featured-first';
+            const promptRevealMode = portfolio ? !!portfolio.promptRevealMode : false;
             const visibleCount = (portfolio && portfolio.galleryVisibleCount) ? portfolio.galleryVisibleCount : 12;
+            const realPromptCount = allItems.filter(entry => (
+                entry &&
+                typeof entry.prompt === 'string' &&
+                entry.prompt.trim() !== '' &&
+                !entry.prompt.trim().startsWith('[TODO')
+            )).length;
+            const showGuessModeToggle = realPromptCount >= 3;
 
             const filteredItems = (portfolio && typeof portfolio.getFilteredAndSortedGalleryItems === 'function')
                 ? portfolio.getFilteredAndSortedGalleryItems()
@@ -488,6 +566,9 @@ function renderSection(sectionType, data) {
             const allTags = Array.from(tagSet);
 
             const hasActiveFilters = currentCategory !== 'all' || selectedTags.length > 0;
+            const isNonDefaultSort = currentSort && currentSort !== 'featured-first';
+            const activeExtraCount = selectedTags.length + (isNonDefaultSort ? 1 : 0);
+            const filtersOpen = Boolean(portfolio && portfolio.galleryMobileFiltersOpen);
             let filterDetails = '';
             if (hasActiveFilters) {
                 const parts = [];
@@ -548,6 +629,25 @@ function renderSection(sectionType, data) {
                                 </button>
                             </div>
 
+                            <!-- Mobile Filters Toggle Row (hidden >= 768px) -->
+                            <div class="gallery-mobile-filters-toggle-row">
+                                <button type="button"
+                                        id="gallery-mobile-filters-toggle"
+                                        class="gallery-mobile-filters-toggle ${filtersOpen ? 'is-open' : ''}"
+                                        aria-expanded="${filtersOpen ? 'true' : 'false'}"
+                                        aria-controls="gallery-extra-filters-panel"
+                                        onclick="window.portfolio && window.portfolio.toggleMobileGalleryFilters()">
+                                    <span class="mobile-filters-toggle-label">[ FILTERS ${filtersOpen ? '-' : '+'} ]</span>
+                                </button>
+                                <span id="gallery-mobile-filters-summary"
+                                      class="gallery-mobile-filters-summary"
+                                      ${!filtersOpen && activeExtraCount > 0 ? '' : 'hidden'}>${activeExtraCount} active</span>
+                            </div>
+                        </div>
+
+                        <!-- Collapsible Extra Controls Panel (display: contents on >= 768px) -->
+                        <div id="gallery-extra-filters-panel"
+                             class="gallery-extra-filters-panel ${filtersOpen ? 'is-open' : ''}">
                             <!-- Right Controls: Sort & Prompt Reveal Toggle -->
                             <div class="gallery-controls-right">
                                 <!-- Sort Dropdown -->
@@ -559,52 +659,54 @@ function renderSection(sectionType, data) {
                                             class="gallery-sort-select" 
                                             aria-label="Sort gallery items"
                                             onchange="window.portfolio && window.portfolio.setGallerySort(this.value)">
-                                        <option value="date-desc" ${currentSort === 'date-desc' ? 'selected' : ''}>Date (Newest)</option>
                                         <option value="featured-first" ${currentSort === 'featured-first' ? 'selected' : ''}>Featured first</option>
+                                        <option value="date-desc" ${currentSort === 'date-desc' ? 'selected' : ''}>Date (Newest)</option>
                                         <option value="date-asc" ${currentSort === 'date-asc' ? 'selected' : ''}>Date (Oldest)</option>
                                         <option value="title-asc" ${currentSort === 'title-asc' ? 'selected' : ''}>Title (A-Z)</option>
                                     </select>
                                 </div>
 
+                                ${showGuessModeToggle ? `
                                 <!-- Prompt Reveal Toggle Switch -->
                                 <div class="gallery-reveal-toggle-wrap">
-                                    <label class="gallery-reveal-toggle" title="Toggle prompt guessing mode: conceal prompts in viewer behind a reveal button">
+                                    <label class="gallery-reveal-toggle" title="Hide prompts initially in the viewer so you can guess before revealing them">
                                         <input type="checkbox" 
                                                id="prompt-reveal-checkbox" 
                                                ${promptRevealMode ? 'checked' : ''}
                                                onchange="window.portfolio && window.portfolio.togglePromptRevealMode(this.checked)"
-                                               aria-label="Prompt Reveal Mode: hide prompts initially in lightbox">
+                                               aria-label="Guess Mode: hide prompts initially in lightbox">
                                         <span class="toggle-slider" aria-hidden="true"></span>
                                         <span class="toggle-text"><span class="toggle-icon" aria-hidden="true">${renderIcon('eye')}</span> Guess Mode</span>
                                     </label>
                                 </div>
+                                ` : ''}
                             </div>
-                        </div>
 
-                        <!-- Tag Filter Chips Row -->
-                        <div class="gallery-tags-filter-bar" role="group" aria-label="Filter by tags">
-                            <span class="controls-section-label"><span class="terminal-prompt-char">&gt;</span> TAGS:</span>
-                            <div class="gallery-tags-list">
-                                ${allTags.map(tag => {
-                                    const isSelected = selectedTags.includes(tag);
-                                    return `
-                                        <button type="button" 
-                                                class="gallery-tag-chip ${isSelected ? 'active' : ''}" 
-                                                data-tag="${tag}" 
-                                                aria-pressed="${isSelected ? 'true' : 'false'}"
-                                                onclick="window.portfolio && window.portfolio.toggleGalleryTag('${tag}')">
-                                            #${tag}
-                                        </button>
-                                    `;
-                                }).join('')}
-                                <button type="button" 
-                                        id="clear-filters-btn" 
-                                        class="gallery-clear-filters-btn" 
-                                        onclick="window.portfolio && window.portfolio.resetGalleryFilters()"
-                                        style="${hasActiveFilters ? '' : 'display: none;'}"
-                                        aria-label="Clear active category and tag filters">
-                                    <span aria-hidden="true">${renderIcon('x')}</span> Clear filters
-                                </button>
+                            <!-- Tag Filter Chips Row -->
+                            <div class="gallery-tags-filter-bar" role="group" aria-label="Filter by tags">
+                                <span class="controls-section-label"><span class="terminal-prompt-char">&gt;</span> TAGS:</span>
+                                <div class="gallery-tags-list">
+                                    ${allTags.map(tag => {
+                                        const isSelected = selectedTags.includes(tag);
+                                        return `
+                                            <button type="button" 
+                                                    class="gallery-tag-chip ${isSelected ? 'active' : ''}" 
+                                                    data-tag="${tag}" 
+                                                    aria-pressed="${isSelected ? 'true' : 'false'}"
+                                                    onclick="window.portfolio && window.portfolio.toggleGalleryTag('${tag}')">
+                                                #${tag}
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                    <button type="button" 
+                                            id="clear-filters-btn" 
+                                            class="gallery-clear-filters-btn" 
+                                            onclick="window.portfolio && window.portfolio.resetGalleryFilters()"
+                                            style="${hasActiveFilters ? '' : 'display: none;'}"
+                                            aria-label="Clear active category and tag filters">
+                                        <span aria-hidden="true">${renderIcon('x')}</span> Clear filters
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -800,11 +902,11 @@ function renderGallery(items, containerEl, emptyStateOptions) {
                 const newCardElements = [];
                 const tempContainer = document.createElement('div');
 
-                list.forEach(item => {
+                list.forEach((item, idx) => {
                     if (cardMap.has(item.id)) {
                         newCardElements.push(cardMap.get(item.id));
                     } else {
-                        tempContainer.innerHTML = renderCard(item, 'gallery_item');
+                        tempContainer.innerHTML = renderCard(item, 'gallery_item', idx);
                         const newCard = tempContainer.firstElementChild;
                         if (newCard) newCardElements.push(newCard);
                     }
@@ -818,14 +920,14 @@ function renderGallery(items, containerEl, emptyStateOptions) {
                 }
                 return '';
             } else {
-                gridHtml = list.map(item => renderCard(item, 'gallery_item')).join('');
+                gridHtml = list.map((item, idx) => renderCard(item, 'gallery_item', idx)).join('');
                 target.innerHTML = gridHtml;
                 return gridHtml;
             }
         }
     }
 
-    gridHtml = list.map(item => renderCard(item, 'gallery_item')).join('');
+    gridHtml = list.map((item, idx) => renderCard(item, 'gallery_item', idx)).join('');
     return gridHtml;
 }
 

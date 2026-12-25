@@ -24,8 +24,10 @@ class ArchPortfolio {
         // Gallery Filter, Sort & Guess mode state
         this.galleryFilterCategory = 'all';
         this.gallerySelectedTags = new Set();
-        this.gallerySortOption = 'date-desc';
-        this.promptRevealMode = true;
+        this.gallerySortOption = 'featured-first';
+        this.promptRevealMode = false;
+        this.currentMonitorMode = 'calm';
+        this.galleryMobileFiltersOpen = false;
         this.galleryPageSize = 12;
         this.galleryVisibleCount = 12;
         this.currentRenderedLightboxItemId = null;
@@ -85,6 +87,25 @@ class ArchPortfolio {
     }
 
     async init() {
+        // Resolve initial pane synchronously before async data fetch to avoid stale nav highlight flash
+        const urlParams = new URLSearchParams(window.location.search);
+        const queryOpen = urlParams.get('open');
+        const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
+        const isGalleryDeepLink = Boolean(initialPane && initialPane.toLowerCase() === 'gallery');
+
+        if (isGalleryDeepLink) {
+            const galleryNavItem = document.querySelector('.nav-item[data-command="gallery"]');
+            if (galleryNavItem) {
+                this.updateActiveNav(galleryNavItem);
+            }
+        }
+
+        // Hide devlog nav item during load until posts manifest confirms >= 2 entries
+        const devlogNavItem = document.querySelector('.nav-item[data-command="devlog"]');
+        if (devlogNavItem) {
+            devlogNavItem.hidden = true;
+        }
+
         this.setupWaybar();
         this.setupAnimatedASCII();
         this.setupSystemMonitor();
@@ -94,13 +115,20 @@ class ArchPortfolio {
         this.setupArcade();
         await this.loadAllData();
 
-        // Check for direct link / auto-open pane flag or query parameter
-        const urlParams = new URLSearchParams(window.location.search);
-        const queryOpen = urlParams.get('open');
-        const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
+        // Populate calm monitor panes once site data files are loaded
+        this.setupSystemMonitor(this.currentMonitorMode);
+        this.setupSystemMetrics(this.currentMonitorMode);
 
-        if (initialPane && initialPane.toLowerCase() === 'gallery') {
-            this.navigateToSection('gallery');
+        if (devlogNavItem) {
+            const posts = this.data && this.data.posts;
+            devlogNavItem.hidden = !Array.isArray(posts) || posts.length < 2;
+        }
+
+        if (isGalleryDeepLink) {
+            const allowedCategories = ['fashion', 'character', 'landscape', 'video'];
+            const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
+            this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
+            this.navigateToSection('gallery', true);
         } else {
             this.loadSection('about');
         }
@@ -399,7 +427,7 @@ class ArchPortfolio {
                 return { frame: 2, status: "Oh hey! Click to say hello!" };
             }
             if (isBurst) {
-                return { frame: 12, status: `${renderIcon('activity')} Whoa, slow down! You're clicking way too fast for me!` };
+                return { frame: 12, status: `${renderIcon('activity')} High load: catching up...` };
             }
             if (isDormant) {
                 return { frame: 8, status: `${renderIcon('moon')} I'm nodding off for a bit... poke me if you need me!` };
@@ -757,17 +785,17 @@ class ArchPortfolio {
         setInterval(() => this.updateSystemInfo(), 5000);
     }
 
-    navigateToSection(command) {
+    navigateToSection(command, immediate = false) {
         const navItem = document.querySelector(`.nav-item[data-command="${command}"]`);
         const targetWorkspace = command === 'gallery' ? 3 : 2;
 
-        this.switchWorkspace(targetWorkspace);
-        this.executeCommand(command);
+        this.switchWorkspace(targetWorkspace, immediate);
+        this.executeCommand(command, immediate);
         if (navItem) {
             this.updateActiveNav(navItem);
         }
 
-        if (window.innerWidth < 768) {
+        if (!immediate && window.innerWidth < 1024) {
             const targetWindow = document.getElementById('portfolio-window');
             if (targetWindow) {
                 targetWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -797,11 +825,15 @@ class ArchPortfolio {
         });
     }
 
-    switchWorkspace(index) {
+    switchWorkspace(index, immediate = false) {
         if (typeof this.recordNavigationForAiCore === 'function') {
             this.recordNavigationForAiCore();
         }
-        if (this.currentWorkspace === index) return;
+        if (this.currentWorkspace === index) {
+            // Re-tile and restore any hidden, minimized, or maximized panes in one click
+            this.applyWorkspaceLayout(index);
+            return;
+        }
         this.currentWorkspace = index;
 
         document.querySelectorAll('.workspace-item').forEach((w, i) => {
@@ -816,7 +848,7 @@ class ArchPortfolio {
         const grid = document.getElementById('window-grid');
         const isReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        if (isReducedMotion) {
+        if (immediate || isReducedMotion) {
             this.applyWorkspaceLayout(index);
             return;
         }
@@ -843,6 +875,12 @@ class ArchPortfolio {
         const navTerminal = document.getElementById('nav-terminal');
         const arcadeWindow = document.getElementById('arcade-window');
         const topBarTitle = document.getElementById('current-window');
+        const grid = document.getElementById('window-grid');
+
+        // Clear Workspace 4 layout flag unless activating it below
+        if (grid && index !== 4) {
+            grid.classList.remove('workspace-doomsday');
+        }
 
         // Workspace 5: Hidden Arcade Container
         if (index === 5) {
@@ -853,7 +891,7 @@ class ArchPortfolio {
 
             if (arcadeWindow) {
                 arcadeWindow.style.display = 'flex';
-                if (window.innerWidth >= 768) {
+                if (window.innerWidth >= 1024) {
                     arcadeWindow.style.gridColumn = '1 / -1';
                     arcadeWindow.style.gridRow = '1 / -1';
                 } else {
@@ -864,7 +902,7 @@ class ArchPortfolio {
             }
 
             if (topBarTitle) {
-                topBarTitle.textContent = 'AliJ A. Shaikh - Retro Terminal Arcade (Workspace 5)';
+                topBarTitle.textContent = 'Retro Terminal Arcade';
             }
 
             this.renderArcade();
@@ -894,7 +932,7 @@ class ArchPortfolio {
             arcadeWindow.style.gridColumn = '';
             arcadeWindow.style.gridRow = '';
             if (focusWasInArcade) {
-                const targetTab = document.querySelector(`.workspace-item[aria-label="Workspace ${index}"]`);
+                const targetTab = document.querySelector(`.workspace-item[aria-label^="Workspace ${index}"]`);
                 if (targetTab) {
                     targetTab.focus();
                 }
@@ -902,11 +940,50 @@ class ArchPortfolio {
         }
 
         if (topBarTitle) {
-            topBarTitle.textContent = 'AliJ A. Shaikh - Portfolio';
+            topBarTitle.textContent = index === 4 ? 'Monitor - AliJ A. Shaikh' : 'AliJ A. Shaikh - Portfolio';
         }
 
-        // Below 768px mobile breakpoint, allow CSS single-column stacked layout to manage display & grid properties
-        if (window.innerWidth < 768) {
+        // Workspace 4 hosts the original playful monitor panes; Workspaces 1-3 show calm telemetry
+        const targetMonitorMode = index === 4 ? 'doomsday' : 'calm';
+        if (this.currentMonitorMode !== targetMonitorMode) {
+            this.setupSystemMonitor(targetMonitorMode);
+            this.setupSystemMetrics(targetMonitorMode);
+        }
+
+        // Restore any minimized or maximized state on standard panes when re-tiling
+        [systemMonitor, systemMetrics, asciiViz, navTerminal, mainWindow].forEach(el => {
+            if (!el) return;
+            el.classList.remove('maximized-pane');
+            const content = el.querySelector('.window-content');
+            if (content) content.style.display = '';
+        });
+
+        // Workspace 4: Full-screen side-by-side monitor panes (desktop & landscape tablet)
+        if (index === 4) {
+            if (grid) grid.classList.add('workspace-doomsday');
+            if (window.innerWidth >= 1024) {
+                [asciiViz, navTerminal, mainWindow].forEach(el => {
+                    if (el) el.style.display = 'none';
+                });
+                [systemMonitor, systemMetrics].forEach(el => {
+                    if (el) el.style.display = '';
+                });
+            } else {
+                [systemMonitor, systemMetrics, asciiViz, navTerminal, mainWindow].forEach(el => {
+                    if (el) el.style.display = '';
+                });
+                if (systemMonitor && typeof systemMonitor.scrollIntoView === 'function') {
+                    systemMonitor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+            if (typeof this.notifyAiCoreContextChange === 'function') {
+                this.notifyAiCoreContextChange();
+            }
+            return;
+        }
+
+        // Below 1024px mobile/tablet breakpoint, allow CSS single-column stacked layout to manage display & grid properties
+        if (window.innerWidth < 1024) {
             [systemMonitor, systemMetrics, asciiViz, navTerminal].forEach(el => {
                 if (el) el.style.display = '';
             });
@@ -951,14 +1028,73 @@ class ArchPortfolio {
         }
     }
 
-    setupSystemMonitor() {
-        const htopDisplay = document.getElementById('htop-display');
-        const cpuBar = '█'.repeat(Math.floor(this.systemStats.cpu / 2)) + '░'.repeat(50 - Math.floor(this.systemStats.cpu / 2));
-        const memBar = '█'.repeat(Math.floor(this.systemStats.memory * 6.25)) + '░'.repeat(50 - Math.floor(this.systemStats.memory * 6.25));
+    getCalmTelemetryData() {
+        const galleryItems = Array.isArray(this.data && this.data.gallery)
+            ? this.data.gallery
+            : (this.data && this.data.gallery && Array.isArray(this.data.gallery.items) ? this.data.gallery.items : []);
+        const totalItems = galleryItems.length;
+        const caseStudies = galleryItems.filter(item => Array.isArray(item.media) && item.media.length > 0).length;
 
-        htopDisplay.innerHTML = `<h3 class="htop-header">🤖 AI Doomsday Processes: ${this.systemStats.processes} Total, 3 Scheming, ${this.systemStats.processes - 3} Plotting Idle</h3>
-<h3 class="htop-header">🧠 Neural CPU: ${this.systemStats.cpu}% [${cpuBar}]</h3>
-<h3 class="htop-header">💾 AI Memory: ${this.systemStats.memory}G/8.0G [${memBar}]</h3>
+        const categoryCounts = new Map();
+        const toolCounts = new Map();
+        galleryItems.forEach(item => {
+            const cat = (typeof item.category === 'string' && item.category.trim()) ? item.category.trim().toLowerCase() : '';
+            if (cat) categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+            const tool = (typeof item.tool === 'string' && item.tool.trim()) ? item.tool.trim() : '';
+            if (tool) toolCounts.set(tool, (toolCounts.get(tool) || 0) + 1);
+        });
+
+        const categories = Array.from(categoryCounts.entries())
+            .map(([name, count]) => ({
+                name,
+                count,
+                pct: totalItems > 0 ? Math.round((count / totalItems) * 100) : 0
+            }))
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+        const tools = Array.from(toolCounts.entries())
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+        const about = this.data && this.data.about;
+        const contact = this.data && this.data.contact;
+        const location = (about && typeof about.location === 'string' && about.location.trim()) ? about.location.trim() : '';
+        const timezone = (contact && typeof contact.timezone === 'string' && contact.timezone.trim()) ? contact.timezone.trim() : '';
+        const availability = (contact && typeof contact.availability === 'string' && contact.availability.trim()) ? contact.availability.trim() : '';
+
+        return { totalItems, caseStudies, categories, tools, location, timezone, availability };
+    }
+
+    escapeMonitorText(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    setupSystemMonitor(mode = 'calm') {
+        const htopDisplay = document.getElementById('htop-display');
+        if (!htopDisplay) return;
+        this.currentMonitorMode = mode === 'doomsday' ? 'doomsday' : 'calm';
+
+        const monitorPane = document.getElementById('system-monitor');
+        const monitorTitle = monitorPane ? monitorPane.querySelector('.window-title') : null;
+        if (monitorTitle) {
+            monitorTitle.textContent = this.currentMonitorMode === 'doomsday'
+                ? 'PROCESS MONITOR // KERNEL CORE'
+                : 'SITE INDEX // PORTFOLIO DATA';
+        }
+        htopDisplay.dataset.mode = this.currentMonitorMode;
+
+        if (this.currentMonitorMode === 'doomsday') {
+            const cpuPct = Math.max(0, Math.min(100, Math.round(this.systemStats.cpu)));
+            const memPct = Math.max(0, Math.min(100, Math.round((this.systemStats.memory / 8.0) * 100)));
+
+            htopDisplay.innerHTML = `<h3 class="htop-header">🤖 AI Doomsday Processes: ${this.systemStats.processes} Total, 3 Scheming, ${this.systemStats.processes - 3} Plotting Idle</h3>
+<div class="htop-header htop-bar-row"><span>🧠 Neural CPU: ${this.systemStats.cpu}%</span><span class="calm-bar-track doomsday-bar-track" aria-hidden="true"><span class="calm-bar-fill cpu" style="width: ${cpuPct}%;"></span></span></div>
+<div class="htop-header htop-bar-row"><span>💾 AI Memory: ${this.systemStats.memory}G/8.0G</span><span class="calm-bar-track doomsday-bar-track" aria-hidden="true"><span class="calm-bar-fill mem" style="width: ${memPct}%;"></span></span></div>
 
 <div class="htop-process-table">
 <div class="htop-process-header">  PID USER      CPU% MEM%    AI DOOMSDAY PROCESS</div>
@@ -969,11 +1105,70 @@ class ArchPortfolio {
 <div class="htop-process"> 1024 alij       1.4  0.5    <span class="process-name">💀 neural_apocalypse_server</span></div>
 <div class="htop-process"> 512  alij       0.8  0.3    <span class="process-name">😈 ai_takeover_terminal</span> <span class="process-subtitle">(muahaha)</span></div>
 </div>`;
+            return;
+        }
+
+        const stats = this.getCalmTelemetryData();
+        const catRows = stats.categories.map(cat => `
+            <div class="calm-row">
+                <span class="calm-row-label">${this.escapeMonitorText(cat.name)}</span>
+                <span class="calm-bar-track" aria-hidden="true">
+                    <span class="calm-bar-fill" style="width: ${cat.pct}%;"></span>
+                </span>
+                <span class="calm-row-value">${cat.count}</span>
+            </div>
+        `).join('');
+
+        const toolRows = stats.tools.map(tool => `
+            <div class="calm-tool-row">
+                <span class="calm-tool-name">${this.escapeMonitorText(tool.name)}</span>
+                <span class="calm-tool-count">${tool.count}</span>
+            </div>
+        `).join('');
+
+        htopDisplay.innerHTML = `
+            <div class="calm-panel">
+                <div class="calm-summary-line">
+                    <span><strong>${stats.totalItems}</strong> items</span>
+                    <span class="calm-sep" aria-hidden="true">|</span>
+                    <span><strong>${stats.caseStudies}</strong> case studies</span>
+                    <span class="calm-sep" aria-hidden="true">|</span>
+                    <span><strong>${stats.tools.length}</strong> tools</span>
+                </div>
+
+                ${stats.categories.length ? `
+                    <div class="calm-group">
+                        <div class="calm-group-title">CATEGORIES</div>
+                        ${catRows}
+                    </div>
+                ` : ''}
+
+                ${stats.tools.length ? `
+                    <div class="calm-group">
+                        <div class="calm-group-title">TOOLS (${stats.tools.length})</div>
+                        ${toolRows}
+                    </div>
+                ` : ''}
+            </div>
+        `;
     }
 
-    setupSystemMetrics() {
+    setupSystemMetrics(mode = 'calm') {
         const metricsDisplay = document.getElementById('metrics-display');
-        metricsDisplay.innerHTML = `
+        if (!metricsDisplay) return;
+        const resolvedMode = mode === 'doomsday' ? 'doomsday' : 'calm';
+
+        const metricsPane = document.getElementById('system-metrics');
+        const metricsTitle = metricsPane ? metricsPane.querySelector('.window-title') : null;
+        if (metricsTitle) {
+            metricsTitle.textContent = resolvedMode === 'doomsday'
+                ? 'NEURAL METRICS // LINK-STATUS'
+                : 'PROFILE // SNAPSHOT';
+        }
+        metricsDisplay.dataset.mode = resolvedMode;
+
+        if (resolvedMode === 'doomsday') {
+            metricsDisplay.innerHTML = `
             <h3 class="doomsday-header">😈 AI DOOMSDAY METRICS 😈</h3>
             
             <div class="metric-section doomsday-metric">
@@ -1048,9 +1243,62 @@ class ArchPortfolio {
             
             <div class="disclaimer">⚠️ Relax, it's just a simulation... or is it? ⚠️</div>
         `;
+            return;
+        }
+
+        const stats = this.getCalmTelemetryData();
+        const cards = [];
+
+        if (stats.location) {
+            cards.push(`
+                <div class="calm-metric-card">
+                    <span class="calm-metric-label">LOCATION</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.location)}</span>
+                </div>
+            `);
+        }
+
+        if (stats.timezone) {
+            cards.push(`
+                <div class="calm-metric-card">
+                    <span class="calm-metric-label">TIMEZONE</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.timezone)}</span>
+                </div>
+            `);
+        }
+
+        if (stats.availability) {
+            cards.push(`
+                <div class="calm-metric-card is-accent">
+                    <span class="calm-metric-label">AVAILABILITY</span>
+                    <span class="calm-metric-value">${this.escapeMonitorText(stats.availability)}</span>
+                </div>
+            `);
+        }
+
+        cards.push(`
+            <div class="calm-metric-card">
+                <span class="calm-metric-label">GALLERY</span>
+                <span class="calm-metric-value">${stats.totalItems} items (${stats.caseStudies} case studies)</span>
+            </div>
+        `);
+
+        cards.push(`
+            <div class="calm-metric-card">
+                <span class="calm-metric-label">TOOLS USED</span>
+                <span class="calm-metric-value">${stats.tools.length} distinct</span>
+            </div>
+        `);
+
+        metricsDisplay.innerHTML = `
+            <div class="calm-metrics-panel">
+                ${cards.join('')}
+            </div>
+        `;
     }
 
     updateSystemMetrics() {
+        if (this.currentMonitorMode !== 'doomsday') return;
         const uptimeElement = document.querySelector('.metric-value.eternal');
         if (uptimeElement) {
             uptimeElement.textContent = `00:13:37.666`;
@@ -1103,12 +1351,14 @@ class ArchPortfolio {
         activeItem.setAttribute('aria-selected', 'true');
     }
 
-    executeCommand(command) {
+    executeCommand(command, immediate = false) {
         if (this.currentTypeInterval) {
             clearInterval(this.currentTypeInterval);
+            this.currentTypeInterval = null;
         }
         if (this.currentLoadTimeout) {
             clearTimeout(this.currentLoadTimeout);
+            this.currentLoadTimeout = null;
         }
 
         // Restore main portfolio window if closed
@@ -1123,13 +1373,17 @@ class ArchPortfolio {
             mainWindow.style.borderColor = 'var(--border-active)';
         }
 
-        this.typeCommand(command);
+        this.typeCommand(command, immediate);
+        if (immediate) {
+            this.loadSection(command);
+            return;
+        }
         this.currentLoadTimeout = setTimeout(() => {
             this.loadSection(command);
         }, 200);
     }
 
-    typeCommand(command) {
+    typeCommand(command, immediate = false) {
         const commandElement = document.getElementById('typed-command');
         const commands = {
             'about': 'cat about.md',
@@ -1145,7 +1399,7 @@ class ArchPortfolio {
         const fullCommand = commands[command] || command;
         commandElement.textContent = '';
 
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (immediate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
             commandElement.textContent = fullCommand;
             return;
         }
@@ -1220,6 +1474,9 @@ class ArchPortfolio {
 
         requestAnimationFrame(() => {
             sectionElement.classList.add('active');
+            if (section === 'gallery') {
+                this.scrollActiveGalleryCategoryIntoView();
+            }
         });
     }
 
@@ -1381,81 +1638,6 @@ class ArchPortfolio {
         });
     }
 
-    downloadResume() {
-        // Create a simple text-based resume for download
-        const resumeContent = `AliJ A. SHAIKH
-Senior AI Architect & Prompt Engineer
-Maharashtra, India | [PHONE_NUMBER] | jilask70@gmail.com
-
-SKILLS
-======
-• Generative AI: Kontext, Qwen Edit, Stable Diffusion, Flux, ComfyUI, ChatGPT, Claude, Midjourney, LORA
-• Programming: Python, ComfyUI nodes, API integration, Flutter, JavaScript, HTML/CSS
-• AI Workflows: Custom ComfyUI nodes, Prompt engineering, Model training, Production pipelines
-
-EXPERIENCE
-==========
-Senior AI Architect - Modelia (March 2024 - Present)
-• Led generative AI solutions for fashion retail, integrating Stable Diffusion and ComfyUI for brand-safe visuals
-• Designed and deployed custom ComfyUI nodes for garment image synthesis and enhancement
-• Integrated cutting-edge AI technologies into production pipelines
-• Collaborated across multicultural teams to drive R&D on prompt logic and model training
-
-Prompt Engineer (Freelance) - Self-employed (July 2022 - Present)
-• Created optimized prompts and fine-tuned LoRA models for anime-style image generation
-• Delivered prompt-based image workflows using Stable Diffusion, Midjourney, and GPT variants
-• Specialized in creative AI applications and custom model training
-
-Junior Flutter Developer - AARFAA Technovision pvt Ltd, Pune (June 2021 - July 2022)
-• Developed cross-platform mobile applications using Flutter framework
-• Implemented responsive UI/UX designs and integrated APIs
-• Collaborated with design teams to deliver high-quality mobile solutions
-
-EDUCATION
-=========
-Dr. Babasaheb Ambedkar Marathwada University, Aurangabad
-B.Sc. (Computer Science) - August 2018 - April 2021
-
-ACHIEVEMENTS
-============
-• Successfully deployed generative AI in production-level creative projects
-• Developed a strong online brand and AI content pipeline for sb_art69/sb_x169
-• Expertise in cutting-edge AI technologies and prompt engineering methodologies`;
-
-        const blob = new Blob([resumeContent], { type: 'text/plain' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'AliJ_Shaikh_Resume.txt';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.URL.revokeObjectURL(url);
-
-        // Show notification
-        const notification = document.createElement('div');
-        notification.style.cssText = `
-            position: fixed;
-            top: 50px;
-            right: 20px;
-            background: var(--accent-green);
-            color: white;
-            padding: 12px 20px;
-            border-radius: 6px;
-            font-family: 'Fira Code', monospace;
-            font-size: 12px;
-            z-index: 10000;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-            animation: slideIn 0.3s ease;
-        `;
-        notification.innerHTML = `${renderIcon('file-text')} Resume downloaded successfully!`;
-        document.body.appendChild(notification);
-
-        setTimeout(() => {
-            notification.remove();
-        }, 3000);
-    }
-
     setupGalleryLightbox() {
         const closeBtn = document.getElementById('lightbox-close-btn');
         const prevBtn = document.getElementById('lightbox-prev-btn');
@@ -1477,6 +1659,8 @@ ACHIEVEMENTS
                     this.closeGalleryLightbox();
                 }
             });
+
+            window.addEventListener('resize', () => this.updateSubnavScrollHints(), { passive: true });
 
             // Touch swipe gesture support for mobile viewers
             let touchStartX = 0;
@@ -1585,10 +1769,20 @@ ACHIEVEMENTS
         return items;
     }
 
+    scrollActiveGalleryCategoryIntoView() {
+        if (window.innerWidth >= 768) return;
+        const bar = document.querySelector('.gallery-filter-bar');
+        const activeBtn = bar ? bar.querySelector('.gallery-filter-btn.active') : null;
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+            activeBtn.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' });
+        }
+    }
+
     setGalleryCategory(category) {
         this.galleryFilterCategory = category || 'all';
         this.galleryVisibleCount = this.galleryPageSize;
         this.updateGalleryDisplay();
+        this.scrollActiveGalleryCategoryIntoView();
     }
 
     toggleGalleryTag(tag) {
@@ -1603,7 +1797,7 @@ ACHIEVEMENTS
     }
 
     setGallerySort(sortOption) {
-        this.gallerySortOption = sortOption || 'date-desc';
+        this.gallerySortOption = sortOption || 'featured-first';
         this.galleryVisibleCount = this.galleryPageSize;
         this.updateGalleryDisplay();
     }
@@ -1619,6 +1813,33 @@ ACHIEVEMENTS
         if (checkbox && checkbox.checked !== this.promptRevealMode) {
             checkbox.checked = this.promptRevealMode;
         }
+    }
+
+    toggleMobileGalleryFilters() {
+        this.galleryMobileFiltersOpen = !this.galleryMobileFiltersOpen;
+        const toggleBtn = document.getElementById('gallery-mobile-filters-toggle');
+        const panel = document.getElementById('gallery-extra-filters-panel');
+        if (toggleBtn) {
+            toggleBtn.classList.toggle('is-open', this.galleryMobileFiltersOpen);
+            toggleBtn.setAttribute('aria-expanded', this.galleryMobileFiltersOpen ? 'true' : 'false');
+            const label = toggleBtn.querySelector('.mobile-filters-toggle-label');
+            if (label) {
+                label.textContent = `[ FILTERS ${this.galleryMobileFiltersOpen ? '-' : '+'} ]`;
+            }
+        }
+        if (panel) {
+            panel.classList.toggle('is-open', this.galleryMobileFiltersOpen);
+        }
+        this.updateMobileGalleryFiltersSummary();
+    }
+
+    updateMobileGalleryFiltersSummary() {
+        const summary = document.getElementById('gallery-mobile-filters-summary');
+        if (!summary) return;
+        const isNonDefaultSort = this.gallerySortOption && this.gallerySortOption !== 'featured-first';
+        const activeExtraCount = (this.gallerySelectedTags ? this.gallerySelectedTags.size : 0) + (isNonDefaultSort ? 1 : 0);
+        summary.textContent = `${activeExtraCount} active`;
+        summary.hidden = this.galleryMobileFiltersOpen || activeExtraCount === 0;
     }
 
     resetGalleryFilters() {
@@ -1692,10 +1913,64 @@ ACHIEVEMENTS
             clearBtn.style.display = hasActiveFilters ? 'inline-flex' : 'none';
         }
 
+        this.updateMobileGalleryFiltersSummary();
+
         // If lightbox modal is currently open, close it automatically to prevent desync
         const modal = document.getElementById('gallery-lightbox');
         if (modal && !modal.hidden) {
             this.closeGalleryLightbox();
+        }
+    }
+
+    async copyEmail(btnEl) {
+        const email = this.data && this.data.contact && this.data.contact.email;
+        if (!email) return;
+
+        let copied = false;
+        if (navigator.clipboard && window.isSecureContext) {
+            try {
+                await navigator.clipboard.writeText(email);
+                copied = true;
+            } catch {
+                // Fall back to execCommand below when clipboard permission is denied
+            }
+        }
+
+        if (!copied) {
+            try {
+                const textArea = document.createElement('textarea');
+                textArea.value = email;
+                textArea.style.position = 'fixed';
+                textArea.style.left = '-999999px';
+                textArea.style.top = '-999999px';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                copied = document.execCommand('copy');
+                document.body.removeChild(textArea);
+            } catch (err) {
+                console.error('Failed to copy email:', err);
+            }
+        }
+
+        if (!copied) return;
+
+        const statusEl = document.getElementById('copy-email-status');
+        if (statusEl) {
+            statusEl.textContent = 'Email copied to clipboard';
+        }
+
+        if (btnEl) {
+            btnEl.classList.add('copied');
+            btnEl.innerHTML = `<span class="copy-icon" aria-hidden="true">${renderIcon('check')}</span> <span class="copy-btn-text">Copied</span>`;
+            btnEl.setAttribute('aria-label', 'Email address copied to clipboard');
+            clearTimeout(this._copyEmailTimer);
+            this._copyEmailTimer = setTimeout(() => {
+                btnEl.classList.remove('copied');
+                btnEl.innerHTML = `<span class="copy-icon" aria-hidden="true">${renderIcon('copy')}</span> <span class="copy-btn-text">Copy email</span>`;
+                btnEl.setAttribute('aria-label', 'Copy email address to clipboard');
+                if (statusEl) statusEl.textContent = '';
+            }, 2000);
         }
     }
 
@@ -1809,7 +2084,7 @@ ACHIEVEMENTS
         document.addEventListener('keydown', this.lightboxKeydownHandler);
     }
 
-    closeGalleryLightbox() {
+    closeGalleryLightbox(restoreFocus = true) {
         const modal = document.getElementById('gallery-lightbox');
         if (!modal || modal.hidden) return;
 
@@ -1833,7 +2108,7 @@ ACHIEVEMENTS
         }
 
         // Return focus to originating or navigated grid thumbnail
-        if (this.previousFocusedElement && typeof this.previousFocusedElement.focus === 'function') {
+        if (restoreFocus && this.previousFocusedElement && typeof this.previousFocusedElement.focus === 'function') {
             this.previousFocusedElement.focus();
         }
     }
@@ -1901,11 +2176,31 @@ ACHIEVEMENTS
             }
         }
         if (toggleBtnText) {
-            toggleBtnText.innerHTML = this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide prompt details` : `${renderIcon('chevron-right')} Behind the image / Full details`;
+            toggleBtnText.innerHTML = this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide full prompt` : `${renderIcon('chevron-right')} Read full prompt`;
         }
         if (toggleBtn) {
             toggleBtn.setAttribute('aria-expanded', this.isPromptExpanded ? 'true' : 'false');
         }
+    }
+
+    navigateToContactFromLightbox() {
+        this.closeGalleryLightbox(false);
+        this.navigateToSection('contact', true);
+
+        requestAnimationFrame(() => {
+            const portfolioWindow = document.getElementById('portfolio-window');
+            if (window.innerWidth < 768 && portfolioWindow && typeof portfolioWindow.scrollIntoView === 'function') {
+                portfolioWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            const content = document.getElementById('portfolio-content');
+            const firstFocusable = content && content.querySelector('a[href], button:not([disabled])');
+            if (firstFocusable && typeof firstFocusable.focus === 'function') {
+                firstFocusable.focus();
+            } else {
+                const contactNav = document.querySelector('.nav-item[data-command="contact"]');
+                if (contactNav) contactNav.focus();
+            }
+        });
     }
 
     navigateToRelatedProject(projectId) {
@@ -1966,6 +2261,15 @@ ACHIEVEMENTS
         }
     }
 
+    updateSubnavScrollHints() {
+        const wrap = document.querySelector('.lightbox-subnav-strip-wrap');
+        const strip = wrap ? wrap.querySelector('.lightbox-subnav-strip') : null;
+        if (!wrap || !strip) return;
+        const maxScroll = strip.scrollWidth - strip.clientWidth;
+        wrap.classList.toggle('can-scroll-left', strip.scrollLeft > 4);
+        wrap.classList.toggle('can-scroll-right', maxScroll > 4 && strip.scrollLeft < maxScroll - 4);
+    }
+
     updateLightboxContent() {
         if (!this.lightboxItems || this.lightboxItems.length === 0) return;
 
@@ -1977,6 +2281,7 @@ ACHIEVEMENTS
         let fullSrc = '';
         let thumbSrc = '';
         let activeCaption = '';
+        let activeRole = 'ai';
         let indexDisplay = '';
         let windowTitleText = '';
 
@@ -1990,19 +2295,24 @@ ACHIEVEMENTS
             fullSrc = subItem.full || subItem.thumb || item.coverThumb || '';
             thumbSrc = subItem.thumb || item.coverThumb || fullSrc;
             activeCaption = subItem.caption || `View ${subIndex + 1}`;
+            activeRole = subItem.role === 'original' ? 'original' : 'ai';
             indexDisplay = `[${subIndex + 1}/${item.media.length}]`;
-            windowTitleText = `CASE STUDY // ${item.title} // [${subIndex + 1}/${item.media.length}]`;
+            windowTitleText = `CASE STUDY // ${item.title}`;
         } else {
             isVideo = item.mediaType === 'video';
             fullSrc = item.full || item.thumb || '';
             thumbSrc = item.thumb || fullSrc;
             activeCaption = '';
+            activeRole = item.role === 'original' ? 'original' : 'ai';
             const total = this.lightboxItems.length;
             const current = this.currentLightboxIndex + 1;
             indexDisplay = `[${current}/${total}]`;
             const fileName = (fullSrc || item.id).split('/').pop();
             windowTitleText = `VIEWER // ${fileName}`;
         }
+
+        const roleBadgeLabel = activeRole === 'original' ? 'ORIGINAL PHOTO' : 'AI-GENERATED';
+        const roleBadgeMarkup = `<span class="lightbox-role-badge role-${activeRole}">${roleBadgeLabel}</span>`;
 
         const modal = document.getElementById('gallery-lightbox');
         if (modal) {
@@ -2035,12 +2345,15 @@ ACHIEVEMENTS
                 prevVideo.load();
             }
 
-            const captionMarkup = (isCaseStudy && activeCaption) ? `
+            const captionMarkup = `
                 <div class="lightbox-media-caption" role="status" aria-live="polite" aria-label="Media caption">
-                    <span class="caption-icon" aria-hidden="true">${renderIcon('chevron-right')}</span>
-                    <span class="caption-text">${activeCaption}</span>
+                    ${roleBadgeMarkup}
+                    ${(isCaseStudy && activeCaption) ? `
+                        <span class="caption-icon" aria-hidden="true">${renderIcon('chevron-right')}</span>
+                        <span class="caption-text">${activeCaption}</span>
+                    ` : ''}
                 </div>
-            ` : '';
+            `;
 
             if (isVideo) {
                 mediaWrapper.innerHTML = `
@@ -2097,35 +2410,46 @@ ACHIEVEMENTS
                             btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
                         }
                     });
+                    requestAnimationFrame(() => this.updateSubnavScrollHints());
+                    setTimeout(() => this.updateSubnavScrollHints(), 320);
                 } else {
                     const activeElementWasSubnav = subnavContainer.contains(document.activeElement);
                     subnavContainer.style.display = 'block';
                     subnavContainer.innerHTML = `
                         <div class="lightbox-subnav-bar" role="tablist" aria-label="Case study views">
                             <span class="lightbox-subnav-label"><span class="terminal-prompt-char" aria-hidden="true">&gt;</span> VIEWS [${item.media.length}]:</span>
-                            <div class="lightbox-subnav-strip">
-                                ${item.media.map((sub, idx) => {
+                            <div class="lightbox-subnav-strip-wrap">
+                                <div class="lightbox-subnav-strip">
+                                    ${item.media.map((sub, idx) => {
                         const isActive = idx === this.currentCaseStudySubIndex;
                         const isSubVid = sub.type === 'video' || (typeof sub.full === 'string' && sub.full.endsWith('.mp4'));
                         const subThumb = sub.thumb || item.coverThumb || sub.full;
                         const subTitle = sub.caption || `View ${idx + 1}`;
                         return `
-                                        <button type="button" 
-                                                role="tab"
-                                                class="lightbox-subnav-item ${isActive ? 'active' : ''}${isSubVid ? ' is-video' : ''}" 
-                                                aria-selected="${isActive ? 'true' : 'false'}"
-                                                aria-current="${isActive ? 'true' : 'false'}"
-                                                aria-label="View ${idx + 1} of ${item.media.length}${isSubVid ? ' (Video clip)' : ''}: ${subTitle}${isActive ? ' (currently selected)' : ''}"
-                                                onclick="window.portfolio && window.portfolio.setCaseStudySubIndex(${idx})">
-                                            <img src="${subThumb}" alt="" class="subnav-thumb" loading="lazy">
-                                            <span class="subnav-badge" aria-hidden="true">${isSubVid ? renderIcon('play') : (idx + 1)}</span>
-                                            <span class="subnav-title">${subTitle}</span>
-                                        </button>
-                                    `;
+                                            <button type="button" 
+                                                    role="tab"
+                                                    class="lightbox-subnav-item ${isActive ? 'active' : ''}${isSubVid ? ' is-video' : ''}" 
+                                                    aria-selected="${isActive ? 'true' : 'false'}"
+                                                    aria-current="${isActive ? 'true' : 'false'}"
+                                                    aria-label="View ${idx + 1} of ${item.media.length}${isSubVid ? ' (Video clip)' : ''}: ${subTitle}${isActive ? ' (currently selected)' : ''}"
+                                                    onclick="window.portfolio && window.portfolio.setCaseStudySubIndex(${idx})">
+                                                <img src="${subThumb}" alt="" class="subnav-thumb" loading="lazy">
+                                                <span class="subnav-badge" aria-hidden="true">${isSubVid ? renderIcon('play') : (idx + 1)}</span>
+                                                <span class="subnav-title">${subTitle}</span>
+                                            </button>
+                                        `;
                     }).join('')}
+                                </div>
                             </div>
                         </div>
                     `;
+
+                    const newStrip = subnavContainer.querySelector('.lightbox-subnav-strip');
+                    if (newStrip) {
+                        newStrip.addEventListener('scroll', () => this.updateSubnavScrollHints(), { passive: true });
+                    }
+                    requestAnimationFrame(() => this.updateSubnavScrollHints());
+                    setTimeout(() => this.updateSubnavScrollHints(), 320);
 
                     const initialActiveBtn = subnavContainer.querySelectorAll('.lightbox-subnav-item')[this.currentCaseStudySubIndex];
                     if (initialActiveBtn && typeof initialActiveBtn.scrollIntoView === 'function') {
@@ -2152,7 +2476,10 @@ ACHIEVEMENTS
             if (subitemInfo && activeCaption) {
                 subitemInfo.innerHTML = `
                     <span class="subitem-label"><span aria-hidden="true">${renderIcon('camera')}</span> ACTIVE VIEW [${this.currentCaseStudySubIndex + 1}/${item.media.length}]:</span>
-                    <span class="subitem-caption">${activeCaption}</span>
+                    <div class="subitem-caption-row">
+                        <span class="subitem-caption">${activeCaption}</span>
+                        ${roleBadgeMarkup}
+                    </div>
                 `;
             }
             return;
@@ -2165,20 +2492,42 @@ ACHIEVEMENTS
             relatedProjectInfo = this.data.portfolio.projects.find(p => p.id === item.relatedProject);
         }
 
-        const hasValidPrompt = Boolean(
-            item.prompt &&
-            typeof item.prompt === 'string' &&
-            item.prompt.trim() !== '' &&
-            !item.prompt.trim().startsWith('[TODO')
+        const allGalleryItems = Array.isArray(this.data && this.data.gallery)
+            ? this.data.gallery
+            : (this.data && this.data.gallery && Array.isArray(this.data.gallery.items) ? this.data.gallery.items : []);
+        const isRealPrompt = (entry) => Boolean(
+            entry &&
+            typeof entry.prompt === 'string' &&
+            entry.prompt.trim() !== '' &&
+            !entry.prompt.trim().startsWith('[TODO')
         );
+        const realPromptCount = allGalleryItems.filter(isRealPrompt).length;
+        const hasValidPrompt = isRealPrompt(item);
         const isLongPrompt = hasValidPrompt && item.prompt.length > 90;
         const promptSummary = hasValidPrompt ? (isLongPrompt ? item.prompt.slice(0, 90) + '...' : item.prompt) : '';
-        const isConcealed = this.promptRevealMode && !this.isPromptRevealedInModal;
+        const isConcealed = (realPromptCount >= 3) && this.promptRevealMode && !this.isPromptRevealedInModal;
         const itemTags = Array.isArray(item.tags)
             ? item.tags
             : (typeof item.tags === 'string' && item.tags.trim() ? [item.tags.trim()] : []);
 
+        const escapeText = (value) => String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        const workflowText = (typeof item.workflow === 'string' && item.workflow.trim() !== '')
+            ? item.workflow.trim()
+            : '';
+
         if (metaPanel) {
+            const isCompactPanel = !hasValidPrompt && !workflowText && !item.relatedProject;
+            metaPanel.classList.toggle('is-compact', isCompactPanel);
+            const lightboxBody = metaPanel.closest('.lightbox-body');
+            if (lightboxBody) {
+                lightboxBody.classList.toggle('has-compact-meta', isCompactPanel);
+            }
+
             metaPanel.innerHTML = `
                 <div class="lightbox-meta-header">
                     <h3 class="lightbox-title" id="lightbox-item-title">${item.title}</h3>
@@ -2188,9 +2537,16 @@ ACHIEVEMENTS
                 ${isCaseStudy && activeCaption ? `
                     <div class="lightbox-subitem-info">
                         <span class="subitem-label"><span aria-hidden="true">${renderIcon('camera')}</span> ACTIVE VIEW [${this.currentCaseStudySubIndex + 1}/${item.media.length}]:</span>
-                        <span class="subitem-caption">${activeCaption}</span>
+                        <div class="subitem-caption-row">
+                            <span class="subitem-caption">${activeCaption}</span>
+                            ${roleBadgeMarkup}
+                        </div>
                     </div>
-                ` : ''}
+                ` : `
+                    <div class="lightbox-single-role-row">
+                        ${roleBadgeMarkup}
+                    </div>
+                `}
 
                 <div class="lightbox-meta-row">
                     <span class="lightbox-meta-item">${renderIcon('wrench')} <strong>Tool:</strong> ${item.tool || 'N/A'}</span>
@@ -2203,11 +2559,18 @@ ACHIEVEMENTS
                     </div>
                 ` : ''}
 
+                ${workflowText ? `
+                    <div class="lightbox-workflow-section">
+                        <div class="workflow-label">${renderIcon('layers')} WORKFLOW</div>
+                        <p class="workflow-text">${escapeText(workflowText)}</p>
+                    </div>
+                ` : ''}
+
                 ${hasValidPrompt ? `
                     <div class="lightbox-prompt-section">
                         <div class="prompt-header-row">
                             <div class="prompt-label-group">
-                                <span class="prompt-label">${renderIcon('bot')} PROMPT LOGIC:</span>
+                                <span class="prompt-label">${renderIcon('bot')} PROMPT:</span>
                             </div>
                             <div class="prompt-actions-group">
                                 <button id="copy-prompt-btn" 
@@ -2223,7 +2586,7 @@ ACHIEVEMENTS
                                             type="button" 
                                             aria-expanded="${this.isPromptExpanded ? 'true' : 'false'}"
                                             onclick="window.portfolio && window.portfolio.togglePromptDetails()">
-                                        <span id="prompt-toggle-text">${this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide prompt details` : `${renderIcon('chevron-right')} Behind the image / Full details`}</span>
+                                        <span id="prompt-toggle-text">${this.isPromptExpanded ? `${renderIcon('chevron-down')} Hide full prompt` : `${renderIcon('chevron-right')} Read full prompt`}</span>
                                     </button>
                                 ` : ''}
                             </div>
@@ -2231,14 +2594,14 @@ ACHIEVEMENTS
 
                         ${isConcealed ? `
                             <div class="prompt-guess-box" id="prompt-guess-box">
-                                <div class="guess-badge">${renderIcon('gamepad-2')} GUESS THE PROMPT MODE</div>
-                                <div class="guess-instruction">Prompt hidden behind encrypted barrier. Can you deduce the generation prompt?</div>
+                                <div class="guess-badge">${renderIcon('gamepad-2')} GUESS MODE</div>
+                                <div class="guess-instruction">Prompt hidden. Try guessing how this was made before revealing it.</div>
                                 <button type="button" 
                                         class="reveal-prompt-btn" 
                                         id="reveal-prompt-btn"
                                         onclick="window.portfolio && window.portfolio.revealPromptInLightbox(this)"
-                                        aria-label="Reveal the hidden AI generation prompt">
-                                    ${renderIcon('eye')} REVEAL PROMPT // [DECRYPT]
+                                        aria-label="Show the generation prompt">
+                                    ${renderIcon('eye')} Show prompt
                                 </button>
                             </div>
                             <div id="lightbox-prompt-container" class="lightbox-prompt-container prompt-hidden-mode ${this.isPromptExpanded ? 'expanded' : ''}" style="display: none;">
@@ -2247,7 +2610,7 @@ ACHIEVEMENTS
                                 
                                 ${item.negativePrompt ? `
                                     <div class="negative-prompt-block">
-                                        <span class="negative-prompt-label">${renderIcon('ban')} Negative Prompt:</span>
+                                        <span class="negative-prompt-label">${renderIcon('ban')} Avoid (negative prompt):</span>
                                         <div class="negative-prompt-text">${item.negativePrompt}</div>
                                     </div>
                                 ` : ''}
@@ -2259,7 +2622,7 @@ ACHIEVEMENTS
                                 
                                 ${item.negativePrompt ? `
                                     <div class="negative-prompt-block">
-                                        <span class="negative-prompt-label">${renderIcon('ban')} Negative Prompt:</span>
+                                        <span class="negative-prompt-label">${renderIcon('ban')} Avoid (negative prompt):</span>
                                         <div class="negative-prompt-text">${item.negativePrompt}</div>
                                     </div>
                                 ` : ''}
@@ -2287,6 +2650,16 @@ ACHIEVEMENTS
                         </button>
                     </div>
                 ` : '')}
+
+                <div class="lightbox-contact-section">
+                    <button type="button"
+                            class="lightbox-contact-link-btn"
+                            onclick="window.portfolio && window.portfolio.navigateToContactFromLightbox()"
+                            aria-label="Close gallery viewer and open contact section">
+                        <span class="contact-link-icon" aria-hidden="true">${renderIcon('mail')}</span>
+                        <span>[ Contact about similar work ]</span>
+                    </button>
+                </div>
             `;
         }
     }
@@ -2302,8 +2675,8 @@ ACHIEVEMENTS
                 } else {
                     // If at root arcade menu, exit back to Workspace 1
                     this.switchWorkspace(1);
-                    const targetTab = document.querySelector('.workspace-item[aria-label="Workspace 1"]') ||
-                        document.querySelector('.workspace-item[aria-label="Workspace 5"]');
+                    const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]') ||
+                        document.querySelector('.workspace-item[aria-label^="Workspace 5"]');
                     if (targetTab) {
                         targetTab.focus();
                     }
@@ -2317,7 +2690,7 @@ ACHIEVEMENTS
             const handleArcadeClose = (e) => {
                 e.stopPropagation();
                 this.switchWorkspace(1);
-                const targetTab = document.querySelector('.workspace-item[aria-label="Workspace 1"]');
+                const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]');
                 if (targetTab) {
                     targetTab.focus();
                 }
@@ -2690,6 +3063,11 @@ document.querySelectorAll('.window-pane').forEach(pane => {
         });
         pane.style.borderColor = 'var(--border-active)';
     });
+
+    const isEssentialPane = pane.id === 'nav-terminal' || pane.id === 'portfolio-window';
+    if (isEssentialPane) {
+        return;
+    }
 
     const closeBtn = pane.querySelector('.control.close');
     if (closeBtn) {
