@@ -125,7 +125,21 @@ class ArchPortfolio {
         const stripped = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
         if (!stripped) return null;
 
-        // Allowlist pane hashes only (never use raw hash in DOM or selectors)
+        // Allowlist pane hashes and #gallery/<id> piece hashes only (never use raw hash in DOM or selectors)
+        const galleryPieceMatch = stripped.match(/^gallery\/(.+)$/i);
+        if (galleryPieceMatch) {
+            let decodedId = '';
+            try {
+                decodedId = decodeURIComponent(galleryPieceMatch[1]);
+            } catch {
+                return null;
+            }
+            if (!/^[A-Za-z0-9._-]+$/.test(decodedId)) {
+                return null;
+            }
+            return { type: 'lightbox', pane: 'gallery', itemId: decodedId };
+        }
+
         const hashToCommand = {
             about: 'about',
             skills: 'skills',
@@ -146,6 +160,61 @@ class ArchPortfolio {
         }
 
         return null;
+    }
+
+    getGalleryItemsArray() {
+        if (!this.data || !this.data.gallery) return [];
+        return Array.isArray(this.data.gallery)
+            ? this.data.gallery
+            : (Array.isArray(this.data.gallery.items) ? this.data.gallery.items : []);
+    }
+
+    findGalleryItemById(itemId) {
+        if (typeof itemId !== 'string' || !itemId) return null;
+        return this.getGalleryItemsArray().find(item => item && item.id === itemId) || null;
+    }
+
+    findGalleryCardById(itemId) {
+        if (typeof itemId !== 'string' || !itemId) return null;
+        const cards = document.querySelectorAll('.gallery-card');
+        for (const card of cards) {
+            if (card.dataset && card.dataset.id === itemId) {
+                return card;
+            }
+        }
+        return null;
+    }
+
+    isCurrentHistoryLightboxPushed() {
+        const current = window.history.state;
+        return Boolean(current && current.pfRoute && current.type === 'lightbox' && current.pushedByLightbox === true);
+    }
+
+    pushLightboxHistory(itemId, { replace = false, pushedByLightbox = !replace } = {}) {
+        if (this.isHandlingPopstate || typeof itemId !== 'string' || !itemId) return;
+        const hash = `#gallery/${encodeURIComponent(itemId)}`;
+        const state = {
+            pfRoute: true,
+            type: 'lightbox',
+            pane: 'gallery',
+            itemId,
+            pushedByLightbox: Boolean(pushedByLightbox)
+        };
+        const url = this.buildUrlWithHash(hash);
+
+        try {
+            if (replace) {
+                window.history.replaceState(state, '', url);
+            } else {
+                const current = window.history.state;
+                if (current && current.pfRoute && current.type === 'lightbox' && current.itemId === itemId && window.location.hash === hash) {
+                    return;
+                }
+                window.history.pushState(state, '', url);
+            }
+        } catch (err) {
+            console.warn('[Portfolio History] Unable to update lightbox history state:', err);
+        }
     }
 
     pushPaneHistory(command, replace = false) {
@@ -180,15 +249,49 @@ class ArchPortfolio {
         const state = event && event.state;
         this.isHandlingPopstate = true;
         try {
+            const modal = document.getElementById('gallery-lightbox');
+            const isLightboxOpen = Boolean(modal && !modal.hidden);
+
+            if (state && state.pfRoute && state.type === 'lightbox' && typeof state.itemId === 'string') {
+                const targetItem = this.findGalleryItemById(state.itemId);
+                if (this.currentSection !== 'gallery') {
+                    this.navigateToSection('gallery', true, { skipHistory: true });
+                }
+                if (targetItem) {
+                    this.openGalleryLightbox(targetItem.id, { fromHistory: true, allowUnfilteredFallback: true });
+                } else if (isLightboxOpen) {
+                    this.closeGalleryLightbox(true, false);
+                }
+                return;
+            }
+
+            if (isLightboxOpen) {
+                this.closeGalleryLightbox(true, false);
+            }
+
             if (state && state.pfRoute && state.type === 'pane' && typeof state.pane === 'string') {
                 const targetPane = state.pane === 'devlog' && !this.isDevlogVisible() ? 'about' : state.pane;
-                this.navigateToSection(targetPane, true, { skipHistory: true });
+                if (this.currentSection !== targetPane) {
+                    this.navigateToSection(targetPane, true, { skipHistory: true });
+                }
                 return;
             }
 
             const parsed = this.parseLocationHash(window.location.hash);
+            if (parsed && parsed.type === 'lightbox') {
+                const targetItem = this.findGalleryItemById(parsed.itemId);
+                if (this.currentSection !== 'gallery') {
+                    this.navigateToSection('gallery', true, { skipHistory: true });
+                }
+                if (targetItem) {
+                    this.openGalleryLightbox(targetItem.id, { fromHistory: true, allowUnfilteredFallback: true });
+                }
+                return;
+            }
             if (parsed && parsed.type === 'pane') {
-                this.navigateToSection(parsed.pane, true, { skipHistory: true });
+                if (this.currentSection !== parsed.pane) {
+                    this.navigateToSection(parsed.pane, true, { skipHistory: true });
+                }
                 return;
             }
 
@@ -196,7 +299,9 @@ class ArchPortfolio {
             const fallbackPane = document.body && document.body.dataset && document.body.dataset.openPane === 'gallery'
                 ? 'gallery'
                 : 'about';
-            this.navigateToSection(fallbackPane, true, { skipHistory: true });
+            if (this.currentSection !== fallbackPane) {
+                this.navigateToSection(fallbackPane, true, { skipHistory: true });
+            }
         } finally {
             this.isHandlingPopstate = false;
         }
@@ -210,7 +315,7 @@ class ArchPortfolio {
         const isGalleryDeepLink = Boolean(initialPane && initialPane.toLowerCase() === 'gallery');
         const initialHashRoute = this.parseLocationHash(window.location.hash);
 
-        if (isGalleryDeepLink || (initialHashRoute && initialHashRoute.type === 'pane' && initialHashRoute.pane === 'gallery')) {
+        if (isGalleryDeepLink || (initialHashRoute && initialHashRoute.pane === 'gallery')) {
             const galleryNavItem = document.querySelector('.nav-item[data-command="gallery"]');
             if (galleryNavItem) {
                 this.updateActiveNav(galleryNavItem);
@@ -252,7 +357,16 @@ class ArchPortfolio {
         const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
         this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
 
-        if (resolvedHashRoute && resolvedHashRoute.type === 'pane') {
+        if (resolvedHashRoute && resolvedHashRoute.type === 'lightbox') {
+            this.navigateToSection('gallery', true, { skipHistory: true });
+            const matchedItem = this.findGalleryItemById(resolvedHashRoute.itemId);
+            if (matchedItem) {
+                this.pushLightboxHistory(matchedItem.id, { replace: true, pushedByLightbox: false });
+                this.openGalleryLightbox(matchedItem.id, { fromHistory: true, allowUnfilteredFallback: true });
+            } else {
+                this.pushPaneHistory('gallery', true);
+            }
+        } else if (resolvedHashRoute && resolvedHashRoute.type === 'pane') {
             this.navigateToSection(resolvedHashRoute.pane, true, { skipHistory: true });
             this.pushPaneHistory(resolvedHashRoute.pane, true);
         } else if (isGalleryDeepLink) {
@@ -2188,22 +2302,38 @@ class ArchPortfolio {
         }
     }
 
-    openGalleryLightbox(itemId) {
+    openGalleryLightbox(itemId, options = {}) {
         if (!this.data || !this.data.gallery) return;
-        const items = this.getFilteredAndSortedGalleryItems();
-        if (items.length === 0) return;
+        const { fromHistory = false, allowUnfilteredFallback = false } = options;
 
-        this.lightboxItems = items;
+        let items = this.getFilteredAndSortedGalleryItems();
         let index = items.findIndex(item => item.id === itemId);
+
+        if (index === -1 && allowUnfilteredFallback) {
+            const allItems = this.getGalleryItemsArray();
+            const fallbackIndex = allItems.findIndex(item => item && item.id === itemId);
+            if (fallbackIndex !== -1) {
+                items = allItems;
+                index = fallbackIndex;
+            }
+        }
+
+        if (items.length === 0) return;
         if (index === -1) index = 0;
 
+        this.lightboxItems = items;
         this.currentLightboxIndex = index;
         this.currentCaseStudySubIndex = 0;
-        this.previousFocusedElement = document.activeElement;
+        const cardEl = this.findGalleryCardById(items[index].id);
+        this.previousFocusedElement = cardEl || document.activeElement;
         this.isPromptExpanded = false;
         this.isPromptRevealedInModal = false;
 
         this.updateLightboxContent();
+
+        if (!fromHistory && items[index] && items[index].id) {
+            this.pushLightboxHistory(items[index].id, { replace: false, pushedByLightbox: true });
+        }
 
         const modal = document.getElementById('gallery-lightbox');
         if (modal) {
@@ -2230,9 +2360,15 @@ class ArchPortfolio {
         document.addEventListener('keydown', this.lightboxKeydownHandler);
     }
 
-    closeGalleryLightbox(restoreFocus = true) {
+    closeGalleryLightbox(restoreFocus = true, syncHistory = true) {
         const modal = document.getElementById('gallery-lightbox');
         if (!modal || modal.hidden) return;
+
+        // If the current history entry was pushed by opening the lightbox, pop it cleanly
+        if (syncHistory && !this.isHandlingPopstate && this.isCurrentHistoryLightboxPushed()) {
+            window.history.back();
+            return;
+        }
 
         // Pause any playing videos when closing lightbox
         const mediaWrapper = document.getElementById('lightbox-media-wrapper');
@@ -2251,6 +2387,13 @@ class ArchPortfolio {
         if (this.lightboxKeydownHandler) {
             document.removeEventListener('keydown', this.lightboxKeydownHandler);
             this.lightboxKeydownHandler = null;
+        }
+
+        if (syncHistory && !this.isHandlingPopstate) {
+            const current = window.history.state;
+            if (current && current.pfRoute && current.type === 'lightbox') {
+                this.pushPaneHistory('gallery', true);
+            }
         }
 
         // Return focus to originating or navigated grid thumbnail
@@ -2298,12 +2441,16 @@ class ArchPortfolio {
         this.isPromptRevealedInModal = false;
         this.updateLightboxContent();
 
-        // Update return focus target to match newly navigated item in gallery grid
+        // Update return focus target and URL hash (replaceState so Back closes in one step)
         const currentItem = this.lightboxItems[this.currentLightboxIndex];
         if (currentItem) {
-            const cardEl = document.querySelector(`.gallery-card[data-id="${currentItem.id}"]`);
+            const cardEl = this.findGalleryCardById(currentItem.id);
             if (cardEl) {
                 this.previousFocusedElement = cardEl;
+            }
+            if (currentItem.id) {
+                const pushedFlag = this.isCurrentHistoryLightboxPushed();
+                this.pushLightboxHistory(currentItem.id, { replace: true, pushedByLightbox: pushedFlag });
             }
         }
     }
@@ -2330,8 +2477,10 @@ class ArchPortfolio {
     }
 
     navigateToContactFromLightbox() {
-        this.closeGalleryLightbox(false);
-        this.navigateToSection('contact', true);
+        const shouldReplace = this.isCurrentHistoryLightboxPushed() ||
+            Boolean(window.history.state && window.history.state.type === 'lightbox');
+        this.closeGalleryLightbox(false, false);
+        this.navigateToSection('contact', true, { replaceHistory: shouldReplace });
 
         requestAnimationFrame(() => {
             const portfolioWindow = document.getElementById('portfolio-window');
@@ -2350,12 +2499,15 @@ class ArchPortfolio {
     }
 
     navigateToRelatedProject(projectId) {
-        this.closeGalleryLightbox();
+        const shouldReplace = this.isCurrentHistoryLightboxPushed() ||
+            Boolean(window.history.state && window.history.state.type === 'lightbox');
+        this.closeGalleryLightbox(false, false);
         this.switchWorkspace(2);
         const navItem = document.querySelector('[data-command="portfolio"]');
         if (navItem) {
             this.updateActiveNav(navItem);
         }
+        this.pushPaneHistory('portfolio', shouldReplace);
         this.showProject(projectId);
     }
 
