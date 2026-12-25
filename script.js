@@ -294,6 +294,58 @@ class ArchPortfolio {
         }
     }
 
+    getPaneLabel(command) {
+        const labels = {
+            about: 'About',
+            skills: 'Skills',
+            experience: 'Experience',
+            achievements: 'Achievements',
+            portfolio: 'Projects',
+            gallery: 'Gallery',
+            contact: 'Contact',
+            devlog: 'Devlog'
+        };
+        return Object.prototype.hasOwnProperty.call(labels, command) ? labels[command] : 'Portfolio';
+    }
+
+    announceRoute(message) {
+        if (!message) return;
+        let announcer = document.getElementById('route-announcer');
+        if (!announcer) {
+            announcer = document.createElement('div');
+            announcer.id = 'route-announcer';
+            announcer.className = 'sr-only';
+            announcer.setAttribute('role', 'status');
+            announcer.setAttribute('aria-live', 'polite');
+            announcer.setAttribute('aria-atomic', 'true');
+            document.body.appendChild(announcer);
+        }
+        announcer.textContent = '';
+        requestAnimationFrame(() => {
+            announcer.textContent = message;
+        });
+    }
+
+    focusActivePaneHeading() {
+        requestAnimationFrame(() => {
+            const content = document.getElementById('portfolio-content');
+            if (!content) return;
+            const heading = content.querySelector('h1, h2, h3') || content.querySelector('.content-section');
+            if (!heading) return;
+            const hadTabindex = heading.hasAttribute('tabindex');
+            if (!hadTabindex) {
+                heading.setAttribute('tabindex', '-1');
+            }
+            const isReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            heading.focus({ preventScroll: isReducedMotion });
+            if (!hadTabindex) {
+                heading.addEventListener('blur', () => {
+                    heading.removeAttribute('tabindex');
+                }, { once: true });
+            }
+        });
+    }
+
     setupHistoryRouting() {
         window.addEventListener('popstate', (event) => this.handlePopstate(event));
     }
@@ -325,6 +377,18 @@ class ArchPortfolio {
                     ? this.lastVisibleWorkspace
                     : (restorePane === 'gallery' ? 3 : 2);
                 this.switchWorkspace(restoreWs, true, { skipHistory: true });
+
+                if (!state || state.type === 'pane') {
+                    const targetPane = (state && state.pfRoute && typeof state.pane === 'string')
+                        ? (state.pane === 'devlog' && !this.isDevlogVisible() ? 'about' : state.pane)
+                        : (restorePane === 'devlog' && !this.isDevlogVisible() ? 'about' : restorePane);
+                    if (this.currentSection !== targetPane) {
+                        this.navigateToSection(targetPane, true, { skipHistory: true });
+                    }
+                    this.focusActivePaneHeading();
+                    this.announceRoute(`Returned to ${this.getPaneLabel(targetPane)}`);
+                    return;
+                }
             }
 
             if (state && state.pfRoute && state.type === 'lightbox' && typeof state.itemId === 'string') {
@@ -334,20 +398,25 @@ class ArchPortfolio {
                 }
                 if (targetItem) {
                     this.openGalleryLightbox(targetItem.id, { fromHistory: true, allowUnfilteredFallback: true });
+                    this.announceRoute(`Opened viewer for ${targetItem.title || 'gallery item'}`);
                 } else if (isLightboxOpen) {
                     this.closeGalleryLightbox(true, false);
+                    this.announceRoute('Closed viewer, returned to Gallery');
                 }
                 return;
             }
 
             if (isLightboxOpen) {
                 this.closeGalleryLightbox(true, false);
+                this.announceRoute('Closed viewer, returned to Gallery');
             }
 
             if (state && state.pfRoute && state.type === 'pane' && typeof state.pane === 'string') {
                 const targetPane = state.pane === 'devlog' && !this.isDevlogVisible() ? 'about' : state.pane;
                 if (this.currentSection !== targetPane) {
                     this.navigateToSection(targetPane, true, { skipHistory: true });
+                    this.focusActivePaneHeading();
+                    this.announceRoute(`Navigated to ${this.getPaneLabel(targetPane)}`);
                 }
                 return;
             }
@@ -360,12 +429,15 @@ class ArchPortfolio {
                 }
                 if (targetItem) {
                     this.openGalleryLightbox(targetItem.id, { fromHistory: true, allowUnfilteredFallback: true });
+                    this.announceRoute(`Opened viewer for ${targetItem.title || 'gallery item'}`);
                 }
                 return;
             }
             if (parsed && parsed.type === 'pane') {
                 if (this.currentSection !== parsed.pane) {
                     this.navigateToSection(parsed.pane, true, { skipHistory: true });
+                    this.focusActivePaneHeading();
+                    this.announceRoute(`Navigated to ${this.getPaneLabel(parsed.pane)}`);
                 }
                 return;
             }
@@ -376,6 +448,8 @@ class ArchPortfolio {
                 : 'about';
             if (this.currentSection !== fallbackPane) {
                 this.navigateToSection(fallbackPane, true, { skipHistory: true });
+                this.focusActivePaneHeading();
+                this.announceRoute(`Navigated to ${this.getPaneLabel(fallbackPane)}`);
             }
         } finally {
             this.isHandlingPopstate = false;
@@ -1137,7 +1211,8 @@ class ArchPortfolio {
         if (!immediate && window.innerWidth < 1024) {
             const targetWindow = document.getElementById('portfolio-window');
             if (targetWindow) {
-                targetWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                const isReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                targetWindow.scrollIntoView({ behavior: isReducedMotion ? 'auto' : 'smooth', block: 'start' });
             }
         }
     }
