@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "check:gallery": "node scripts/check-gallery-sync.js",
+    "check:content": "node scripts/check-content.js",
     "add-shoot": "node scripts/add-shoot.js"
   },
   "keywords": [
