@@ -68,6 +68,94 @@ In the project directory, you can run:
 | `npm run build` | Bundles and optimizes the app for production in the `dist/` directory. |
 | `npm run preview` | Runs a local web server to preview the production build. |
 | `npm run lint` | Runs ESLint to inspect code for syntax and style issues. |
+| `npm run check:gallery` | Verifies `gallery/index.html` stays in sync with `index.html`. |
+| `npm run check:content` | Validates `data/*.json`, referenced asset paths, placeholders, and media size budgets. |
+| `npm run add-shoot -- <dir>` | Converts a source shoot folder into web-ready assets and appends a `data/gallery.json` entry. |
+
+---
+
+## 📸 Adding a Shoot (Dev-Only Content Pipeline)
+
+The portfolio deploys raw static files to GitHub Pages. `add-shoot` and `check:content` are **dev-only** Node scripts — the live site never imports them or `sharp`.
+
+### Prerequisites
+
+- **Node.js** (v18+ recommended) and `npm install` (installs `sharp` as a devDependency)
+- **`ffmpeg` and `ffprobe`** installed on `PATH` (required only when processing videos with `add-shoot`)
+
+### Source Folder Convention
+
+Keep raw source folders **outside** the repository (for example `~/pf-shoots/<slug>/`):
+
+```text
+~/pf-shoots/
+  denim-jeans-fit/          # kebab-case ASCII slug (^[a-z0-9]+(-[a-z0-9]+)*$)
+    input.png               # optional: original product photo (jpg|png|webp)
+    out-01.png              # AI outputs; numeric order = display order
+    out-02.png
+    video.mp4               # optional (or video-01.mp4, video-02.mp4)
+    meta.json
+```
+
+### `meta.json` Fields
+
+- **Required:**
+  - `title` (non-empty string)
+  - `tool` (non-empty string)
+  - `tags` (non-empty array of strings)
+  - `date` (`YYYY-MM-DD`)
+  - `category` (`"fashion"` | `"character"` | `"video"` | `"landscape"`)
+- **Conditional:**
+  - `audio` (`"keep"` | `"strip"`) — **REQUIRED if any video file has an audio track** (no default, so music licensing is always an explicit decision).
+- **Optional:**
+  - `featured` (boolean)
+  - `workflow` (string)
+  - `prompt` (string)
+  - `captions` (object mapping file stem to caption, e.g. `{"out-01": "Front view"}`)
+  - `cover` (file stem used for `coverThumb` on case studies; defaults to the first output)
+  - `thumbPosition` (CSS `object-position`, e.g. `"center 20%"`)
+  - `posterAt` (seconds into video for poster extraction; defaults to 15% of duration)
+
+Example `meta.json`:
+
+```json
+{
+  "title": "Denim Jeans — Studio Fit",
+  "category": "fashion",
+  "tool": "Nano Banana 2 Lite",
+  "tags": ["Fashion", "Denim", "Editorial"],
+  "date": "2026-12-26",
+  "featured": false,
+  "audio": "strip",
+  "cover": "out-01",
+  "captions": {
+    "input": "Original product photo (before AI)",
+    "out-01": "Full-length studio shot",
+    "out-02": "Close-up fabric detail"
+  },
+  "workflow": "Cleaned flatlay and generated editorial variations."
+}
+```
+
+### Commands
+
+```bash
+# Preview outputs and JSON entry without writing anything
+npm run add-shoot -- ~/pf-shoots/denim-jeans-fit --dry-run
+
+# Process images/videos into assets/gallery/ and append to data/gallery.json
+npm run add-shoot -- ~/pf-shoots/denim-jeans-fit
+
+# Overwrite an existing entry and its generated assets
+npm run add-shoot -- ~/pf-shoots/denim-jeans-fit --replace
+
+# Validate data/*.json, asset paths, placeholders, and size budgets
+npm run check:content
+```
+
+- **Case studies** (2+ media items) write to `assets/gallery/<category>/<slug>/` with `<slug>-cover-thumb.webp`, marking `input` as `"role": "original"` and all other items as `"role": "ai"`.
+- **Single items** write flat to `assets/gallery/<category>/` as `<slug>-thumb.webp` + `<slug>-full.webp`, or `<slug>.mp4` + `<slug>-poster.webp`.
+- **Budgets flagged:** thumbnails > `150 KB`, full images > `800 KB`, videos > `12 MB`.
 
 ---
 
