@@ -258,5 +258,24 @@
     ],
     "date": "2026-09-21",
     "featured": false
+  },
+  {
+    "id": "stoertebeker-elf-schritte",
+    "title": "Störtebeker: Elf Schritte (Trailer)",
+    "category": "video",
+    "mediaType": "video",
+    "thumb": "assets/gallery/video/stoertebeker-elf-schritte-poster.webp",
+    "full": "assets/gallery/video/stoertebeker-elf-schritte.mp4",
+    "tool": "FLUX Image 3.1 + FLUX Video 3.1",
+    "tags": [
+      "AI Film",
+      "FLUX",
+      "Suno",
+      "CapCut",
+      "Hackathon"
+    ],
+    "date": "2026-12-11",
+    "featured": false,
+    "workflow": "Solo entry for FLUX: In Production (Encode Club × Black Forest Labs), responding to RTL Deutschland's Störtebeker brief. 50-second trailer. Tools: FLUX Image 3 Klein, FLUX Image 3.1, FLUX Video 3 and 3.1, Suno, CapCut, Claude, Gemini."
   }
 ]
