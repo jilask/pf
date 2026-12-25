@@ -217,6 +217,59 @@ class ArchPortfolio {
         }
     }
 
+    isCurrentHistoryWs5() {
+        const current = window.history.state;
+        return Boolean(current && current.pfRoute && current.type === 'ws5');
+    }
+
+    pushWs5History(prevWorkspace, prevPane) {
+        if (this.isHandlingPopstate) return;
+        // Neutral state-only entry: exact same URL, no hash or visible label change
+        const state = {
+            pfRoute: true,
+            type: 'ws5',
+            prevWorkspace: (prevWorkspace >= 1 && prevWorkspace <= 4) ? prevWorkspace : 1,
+            prevPane: typeof prevPane === 'string' && prevPane ? prevPane : 'about',
+            pushedByWs5: true
+        };
+        try {
+            window.history.pushState(state, '', window.location.href);
+        } catch (err) {
+            console.warn('[Portfolio History] Unable to update history state:', err);
+        }
+    }
+
+    replaceWs5History() {
+        if (this.isHandlingPopstate || !this.isCurrentHistoryWs5()) return;
+        const current = window.history.state;
+        const state = {
+            pfRoute: true,
+            type: 'ws5',
+            prevWorkspace: (current && current.prevWorkspace >= 1 && current.prevWorkspace <= 4) ? current.prevWorkspace : this.lastVisibleWorkspace,
+            prevPane: (current && typeof current.prevPane === 'string') ? current.prevPane : this.lastVisiblePane,
+            pushedByWs5: Boolean(current && current.pushedByWs5)
+        };
+        try {
+            window.history.replaceState(state, '', window.location.href);
+        } catch (err) {
+            console.warn('[Portfolio History] Unable to replace history state:', err);
+        }
+    }
+
+    exitWorkspace5() {
+        if (this.isCurrentHistoryWs5() && window.history.state.pushedByWs5 === true) {
+            window.history.back();
+            return;
+        }
+        const fallbackWs = (this.lastVisibleWorkspace >= 1 && this.lastVisibleWorkspace <= 4) ? this.lastVisibleWorkspace : 1;
+        this.switchWorkspace(fallbackWs);
+        const targetTab = document.querySelector(`.workspace-item[aria-label^="Workspace ${fallbackWs}"]`) ||
+            document.querySelector('.workspace-item[aria-label^="Workspace 1"]');
+        if (targetTab) {
+            targetTab.focus();
+        }
+    }
+
     pushPaneHistory(command, replace = false) {
         if (this.isHandlingPopstate) return;
         const hash = this.sectionToHash(command);
@@ -251,6 +304,28 @@ class ArchPortfolio {
         try {
             const modal = document.getElementById('gallery-lightbox');
             const isLightboxOpen = Boolean(modal && !modal.hidden);
+
+            if (state && state.pfRoute && state.type === 'ws5') {
+                if (isLightboxOpen) {
+                    this.closeGalleryLightbox(false, false);
+                }
+                if (typeof state.prevWorkspace === 'number' && state.prevWorkspace >= 1 && state.prevWorkspace <= 4) {
+                    this.lastVisibleWorkspace = state.prevWorkspace;
+                }
+                if (typeof state.prevPane === 'string' && state.prevPane) {
+                    this.lastVisiblePane = state.prevPane;
+                }
+                this.switchWorkspace(5, true, { skipHistory: true });
+                return;
+            }
+
+            if (this.currentWorkspace === 5) {
+                const restorePane = (state && typeof state.pane === 'string') ? state.pane : this.lastVisiblePane;
+                const restoreWs = (this.lastVisibleWorkspace >= 1 && this.lastVisibleWorkspace <= 4)
+                    ? this.lastVisibleWorkspace
+                    : (restorePane === 'gallery' ? 3 : 2);
+                this.switchWorkspace(restoreWs, true, { skipHistory: true });
+            }
 
             if (state && state.pfRoute && state.type === 'lightbox' && typeof state.itemId === 'string') {
                 const targetItem = this.findGalleryItemById(state.itemId);
@@ -992,6 +1067,7 @@ class ArchPortfolio {
         workspaceItems.forEach((item, index) => {
             const handleWorkspaceClick = () => {
                 const targetWorkspace = index + 1;
+                const wasWs5 = this.currentWorkspace === 5;
                 this.switchWorkspace(targetWorkspace);
 
                 // Auto-load section if switching workspace via top bar
@@ -1000,15 +1076,17 @@ class ArchPortfolio {
                     if (galleryNavItem) {
                         this.executeCommand('gallery');
                         this.updateActiveNav(galleryNavItem);
-                        this.pushPaneHistory('gallery');
+                        this.pushPaneHistory('gallery', wasWs5);
                     }
                 } else if (targetWorkspace === 2 && this.currentSection === 'gallery') {
                     const aboutNavItem = document.querySelector('[data-command="about"]');
                     if (aboutNavItem) {
                         this.executeCommand('about');
                         this.updateActiveNav(aboutNavItem);
-                        this.pushPaneHistory('about');
+                        this.pushPaneHistory('about', wasWs5);
                     }
+                } else if (wasWs5 && targetWorkspace !== 5) {
+                    this.pushPaneHistory(this.currentSection, true);
                 }
             };
 
@@ -1044,6 +1122,7 @@ class ArchPortfolio {
         const navItem = document.querySelector(`.nav-item[data-command="${command}"]`);
         const targetWorkspace = command === 'gallery' ? 3 : 2;
         const { skipHistory = false, replaceHistory = false } = options;
+        const wasWs5 = this.currentWorkspace === 5;
 
         this.switchWorkspace(targetWorkspace, immediate);
         this.executeCommand(command, immediate);
@@ -1052,7 +1131,7 @@ class ArchPortfolio {
         }
 
         if (!skipHistory) {
-            this.pushPaneHistory(command, replaceHistory);
+            this.pushPaneHistory(command, replaceHistory || wasWs5);
         }
 
         if (!immediate && window.innerWidth < 1024) {
@@ -1085,7 +1164,8 @@ class ArchPortfolio {
         });
     }
 
-    switchWorkspace(index, immediate = false) {
+    switchWorkspace(index, immediate = false, options = {}) {
+        const { skipHistory = false } = options;
         if (typeof this.recordNavigationForAiCore === 'function') {
             this.recordNavigationForAiCore();
         }
@@ -1094,7 +1174,16 @@ class ArchPortfolio {
             this.applyWorkspaceLayout(index);
             return;
         }
+        const prevWorkspace = this.currentWorkspace;
+        if (prevWorkspace >= 1 && prevWorkspace <= 4) {
+            this.lastVisibleWorkspace = prevWorkspace;
+            this.lastVisiblePane = this.currentSection;
+        }
         this.currentWorkspace = index;
+
+        if (index === 5 && !skipHistory) {
+            this.pushWs5History(this.lastVisibleWorkspace, this.lastVisiblePane);
+        }
 
         document.querySelectorAll('.workspace-item').forEach((w, i) => {
             w.classList.remove('active');
@@ -2971,27 +3060,18 @@ class ArchPortfolio {
                     // If viewing a game placeholder, return to arcade menu
                     this.returnToArcadeMenu();
                 } else {
-                    // If at root arcade menu, exit back to Workspace 1
-                    this.switchWorkspace(1);
-                    const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]') ||
-                        document.querySelector('.workspace-item[aria-label^="Workspace 5"]');
-                    if (targetTab) {
-                        targetTab.focus();
-                    }
+                    // If at root arcade menu, exit back to previous visible state
+                    this.exitWorkspace5();
                 }
             }
         });
 
-        // Window controls for arcade window (close -> return to workspace 1)
+        // Window controls for arcade window (close -> return to previous visible state)
         const arcadeCloseBtn = document.querySelector('#arcade-window .control.close');
         if (arcadeCloseBtn) {
             const handleArcadeClose = (e) => {
                 e.stopPropagation();
-                this.switchWorkspace(1);
-                const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]');
-                if (targetTab) {
-                    targetTab.focus();
-                }
+                this.exitWorkspace5();
             };
             arcadeCloseBtn.addEventListener('click', handleArcadeClose);
             arcadeCloseBtn.addEventListener('keydown', (e) => {
@@ -3279,6 +3359,7 @@ class ArchPortfolio {
     openArcadeGame(gameId, triggerEl) {
         this.lastFocusedArcadeRowId = gameId;
         this.currentArcadeView = gameId;
+        this.replaceWs5History();
         this.renderArcade();
     }
 
@@ -3296,6 +3377,7 @@ class ArchPortfolio {
             this.activeGradientGame = null;
         }
         this.currentArcadeView = 'menu';
+        this.replaceWs5History();
         this.renderArcade();
     }
 }
