@@ -37,6 +37,12 @@ class ArchPortfolio {
         this.lastFocusedArcadeRowId = null;
         this.activeSnakeGame = null;
 
+        // History / hash routing state
+        this.isHandlingPopstate = false;
+        this.hasInitializedHistory = false;
+        this.lastVisibleWorkspace = 1;
+        this.lastVisiblePane = 'about';
+
         this.init();
     }
 
@@ -86,17 +92,133 @@ class ArchPortfolio {
         }
     }
 
+    getPaneHashMap() {
+        return {
+            about: '#about',
+            skills: '#skills',
+            experience: '#experience',
+            achievements: '#achievements',
+            portfolio: '#projects',
+            contact: '#contact',
+            gallery: '#gallery',
+            devlog: '#devlog'
+        };
+    }
+
+    isDevlogVisible() {
+        const devlogNavItem = document.querySelector('.nav-item[data-command="devlog"]');
+        return Boolean(devlogNavItem && !devlogNavItem.hidden);
+    }
+
+    sectionToHash(command) {
+        const map = this.getPaneHashMap();
+        return Object.prototype.hasOwnProperty.call(map, command) ? map[command] : '';
+    }
+
+    buildUrlWithHash(hash) {
+        const normalizedHash = hash ? (hash.startsWith('#') ? hash : `#${hash}`) : '';
+        return `${window.location.pathname}${window.location.search}${normalizedHash}`;
+    }
+
+    parseLocationHash(rawHash) {
+        if (typeof rawHash !== 'string' || !rawHash) return null;
+        const stripped = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
+        if (!stripped) return null;
+
+        // Allowlist pane hashes only (never use raw hash in DOM or selectors)
+        const hashToCommand = {
+            about: 'about',
+            skills: 'skills',
+            experience: 'experience',
+            achievements: 'achievements',
+            projects: 'portfolio',
+            contact: 'contact',
+            gallery: 'gallery',
+            devlog: 'devlog'
+        };
+        const lower = stripped.toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(hashToCommand, lower)) {
+            const command = hashToCommand[lower];
+            if (command === 'devlog' && !this.isDevlogVisible()) {
+                return null;
+            }
+            return { type: 'pane', pane: command };
+        }
+
+        return null;
+    }
+
+    pushPaneHistory(command, replace = false) {
+        if (this.isHandlingPopstate) return;
+        const hash = this.sectionToHash(command);
+        if (!hash) return;
+        if (command === 'devlog' && !this.isDevlogVisible()) return;
+
+        const state = { pfRoute: true, type: 'pane', pane: command };
+        const url = this.buildUrlWithHash(hash);
+
+        try {
+            if (replace) {
+                window.history.replaceState(state, '', url);
+            } else {
+                const current = window.history.state;
+                if (current && current.pfRoute && current.type === 'pane' && current.pane === command && window.location.hash === hash) {
+                    return;
+                }
+                window.history.pushState(state, '', url);
+            }
+        } catch (err) {
+            console.warn('[Portfolio History] Unable to update history state:', err);
+        }
+    }
+
+    setupHistoryRouting() {
+        window.addEventListener('popstate', (event) => this.handlePopstate(event));
+    }
+
+    handlePopstate(event) {
+        const state = event && event.state;
+        this.isHandlingPopstate = true;
+        try {
+            if (state && state.pfRoute && state.type === 'pane' && typeof state.pane === 'string') {
+                const targetPane = state.pane === 'devlog' && !this.isDevlogVisible() ? 'about' : state.pane;
+                this.navigateToSection(targetPane, true, { skipHistory: true });
+                return;
+            }
+
+            const parsed = this.parseLocationHash(window.location.hash);
+            if (parsed && parsed.type === 'pane') {
+                this.navigateToSection(parsed.pane, true, { skipHistory: true });
+                return;
+            }
+
+            // Fallback when popping to initial entry with no hash
+            const fallbackPane = document.body && document.body.dataset && document.body.dataset.openPane === 'gallery'
+                ? 'gallery'
+                : 'about';
+            this.navigateToSection(fallbackPane, true, { skipHistory: true });
+        } finally {
+            this.isHandlingPopstate = false;
+        }
+    }
+
     async init() {
         // Resolve initial pane synchronously before async data fetch to avoid stale nav highlight flash
         const urlParams = new URLSearchParams(window.location.search);
         const queryOpen = urlParams.get('open');
         const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
         const isGalleryDeepLink = Boolean(initialPane && initialPane.toLowerCase() === 'gallery');
+        const initialHashRoute = this.parseLocationHash(window.location.hash);
 
-        if (isGalleryDeepLink) {
+        if (isGalleryDeepLink || (initialHashRoute && initialHashRoute.type === 'pane' && initialHashRoute.pane === 'gallery')) {
             const galleryNavItem = document.querySelector('.nav-item[data-command="gallery"]');
             if (galleryNavItem) {
                 this.updateActiveNav(galleryNavItem);
+            }
+        } else if (initialHashRoute && initialHashRoute.type === 'pane' && initialHashRoute.pane !== 'devlog') {
+            const targetNavItem = document.querySelector(`.nav-item[data-command="${initialHashRoute.pane}"]`);
+            if (targetNavItem) {
+                this.updateActiveNav(targetNavItem);
             }
         }
 
@@ -113,6 +235,7 @@ class ArchPortfolio {
         this.setupNavigation();
         this.setupGalleryLightbox();
         this.setupArcade();
+        this.setupHistoryRouting();
         await this.loadAllData();
 
         // Populate calm monitor panes once site data files are loaded
@@ -124,14 +247,30 @@ class ArchPortfolio {
             devlogNavItem.hidden = !Array.isArray(posts) || posts.length < 2;
         }
 
-        if (isGalleryDeepLink) {
-            const allowedCategories = ['fashion', 'character', 'landscape', 'video'];
-            const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
-            this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
-            this.navigateToSection('gallery', true);
+        const resolvedHashRoute = this.parseLocationHash(window.location.hash);
+        const allowedCategories = ['fashion', 'character', 'landscape', 'video'];
+        const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
+        this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
+
+        if (resolvedHashRoute && resolvedHashRoute.type === 'pane') {
+            this.navigateToSection(resolvedHashRoute.pane, true, { skipHistory: true });
+            this.pushPaneHistory(resolvedHashRoute.pane, true);
+        } else if (isGalleryDeepLink) {
+            this.navigateToSection('gallery', true, { skipHistory: true });
+            this.pushPaneHistory('gallery', true);
         } else {
             this.loadSection('about');
+            try {
+                window.history.replaceState(
+                    { pfRoute: true, type: 'pane', pane: 'about' },
+                    '',
+                    `${window.location.pathname}${window.location.search}${window.location.hash}`
+                );
+            } catch (err) {
+                console.warn('[Portfolio History] Unable to initialize history state:', err);
+            }
         }
+        this.hasInitializedHistory = true;
 
         if (typeof this.startSystemUpdates === 'function') {
             this.startSystemUpdates();
@@ -747,12 +886,14 @@ class ArchPortfolio {
                     if (galleryNavItem) {
                         this.executeCommand('gallery');
                         this.updateActiveNav(galleryNavItem);
+                        this.pushPaneHistory('gallery');
                     }
                 } else if (targetWorkspace === 2 && this.currentSection === 'gallery') {
                     const aboutNavItem = document.querySelector('[data-command="about"]');
                     if (aboutNavItem) {
                         this.executeCommand('about');
                         this.updateActiveNav(aboutNavItem);
+                        this.pushPaneHistory('about');
                     }
                 }
             };
@@ -785,14 +926,19 @@ class ArchPortfolio {
         setInterval(() => this.updateSystemInfo(), 5000);
     }
 
-    navigateToSection(command, immediate = false) {
+    navigateToSection(command, immediate = false, options = {}) {
         const navItem = document.querySelector(`.nav-item[data-command="${command}"]`);
         const targetWorkspace = command === 'gallery' ? 3 : 2;
+        const { skipHistory = false, replaceHistory = false } = options;
 
         this.switchWorkspace(targetWorkspace, immediate);
         this.executeCommand(command, immediate);
         if (navItem) {
             this.updateActiveNav(navItem);
+        }
+
+        if (!skipHistory) {
+            this.pushPaneHistory(command, replaceHistory);
         }
 
         if (!immediate && window.innerWidth < 1024) {
