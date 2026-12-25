@@ -26,5 +26,8 @@ jobs:
       - name: Check gallery/index.html parity
         run: npm run check:gallery
 
+      - name: Validate content and media budgets
+        run: npm run check:content
+
       - name: Build
         run: npm run build

@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "check:gallery": "node scripts/check-gallery-sync.js"
+    "check:gallery": "node scripts/check-gallery-sync.js",
+    "check:content": "node scripts/check-content.js",
+    "add-shoot": "node scripts/add-shoot.js"
   },
   "keywords": [
     "portfolio",
@@ -23,6 +25,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
     "eslint": "^9.0.0",
+    "sharp": "^0.35.6",
     "vite": "^5.0.0"
   }
 }

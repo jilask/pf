@@ -1,0 +1,16 @@
+{
+  "note": "Known pre-existing exceptions allowed by scripts/check-content.js until the owner replaces them. New violations fail CI immediately.",
+  "sizeExceptions": [],
+  "placeholderExceptions": [
+    { "file": "data/gallery.json", "path": "[0].prompt", "reason": "Pre-existing [TODO] prompt placeholder on jacket-case-study" },
+    { "file": "data/gallery.json", "path": "[1].prompt", "reason": "Pre-existing [TODO] prompt placeholder on dress-case-study" },
+    { "file": "data/gallery.json", "path": "[2].prompt", "reason": "Pre-existing [TODO] prompt placeholder on jumper-case-study" },
+    { "file": "data/gallery.json", "path": "[3].prompt", "reason": "Pre-existing [TODO] prompt placeholder on dragon-sheet" },
+    { "file": "data/gallery.json", "path": "[4].prompt", "reason": "Pre-existing [TODO] prompt placeholder on knight-sheet" },
+    { "file": "data/gallery.json", "path": "[5].prompt", "reason": "Pre-existing [TODO] prompt placeholder on landscape" },
+    { "file": "data/gallery.json", "path": "[6].prompt", "reason": "Pre-existing [TODO] prompt placeholder on dragon-rider-pov" },
+    { "file": "data/gallery.json", "path": "[7].prompt", "reason": "Pre-existing [TODO] prompt placeholder on knight-cowboy" },
+    { "file": "data/gallery.json", "path": "[8].prompt", "reason": "Pre-existing [TODO] prompt placeholder on orange-cat" },
+    { "file": "data/gallery.json", "path": "[9].prompt", "reason": "Pre-existing [TODO] prompt placeholder on rainy-window" }
+  ]
+}
