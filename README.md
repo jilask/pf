@@ -1,6 +1,6 @@
 # 🖥️ Retro Tiling WM Portfolio
 
-An interactive, cyberpunk-inspired developer portfolio styled like an **Arch Linux Tiling Window Manager** (Waybar + Hyprland aesthetic). Designed for **AliJ A. Shaikh** — Senior AI Architect & Prompt Engineer.
+An interactive, cyberpunk-inspired developer portfolio styled like an **Arch Linux Tiling Window Manager** (Waybar + Hyprland aesthetic). Designed for **AliJ A. Shaikh** — AI Engineer.
 
 
 ---
@@ -100,4 +100,7 @@ This compiles all assets into the `dist/` directory.
 
 ## 📄 License
 
-Distributed under the MIT License. See `LICENSE` for more information.
+- **Source code & layout template:** Distributed under the MIT License.
+- **Personal content & media (`assets/`, `data/`, `content/`):** All Rights Reserved by AliJ A. Shaikh — not covered by the MIT License.
+
+See [LICENSE](LICENSE) for full terms.
