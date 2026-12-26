@@ -1,87 +1,82 @@
-# 🖥️ Retro Tiling WM Portfolio
+# Portfolio — AliJ A. Shaikh
 
-An interactive, cyberpunk-inspired developer portfolio styled like an **Arch Linux Tiling Window Manager** (Waybar + Hyprland aesthetic). Designed for **AliJ A. Shaikh** — AI Engineer.
+A terminal-style, tiling-window-manager portfolio for an AI Engineer, built with vanilla HTML, CSS, and JavaScript.
 
-
----
-
-## 🌟 Overview & Key Features
-
-This portfolio reimagines a traditional personal website into a fully functional retro Linux desktop environment inside the browser.
-
-- **📊 Top Waybar Status Line**: Displays workspace switches (1–5), live system clock/date, and real-time simulated system telemetry (CPU %, RAM consumption, WiFi status, Battery level).
-- **🪟 Tiling Window Manager Layout**:
-  - **ASCII Visualization (`SYSTEM-01`)**: Live animated ASCII face expression box.
-  - **Process Monitor (`KERNEL CORE`)**: `htop`-inspired real-time process monitor with CPU/Memory usage bars.
-  - **Main Terminal (`USER@SYSTEM: ~/portfolio`)**: Interactive prompt (`alij@portfolio:~/portfolio$`) rendering dynamic portfolio sections with smooth typewriter effects.
-  - **Navigation Terminal (`zsh`)**: Quick shell command links (`cat about.md`, `cat skills.json`, `cat experience.log`, `cat achievements.txt`, `ls -la projects/`, `contact --info`).
-  - **Neural Metrics (`LINK-STATUS`)**: Live sparkline telemetry and neural link network status graphs.
-- **🎨 Retro Terminal Aesthetics**: CRT/Linux terminal aesthetic using monospaced fonts (`Share Tech Mono`, `JetBrains Mono`, `Fira Code`), neon accents, glowing scrollbars, and tiling window controls.
+**Live site:** [https://jilask.github.io/pf/](https://jilask.github.io/pf/)
 
 ---
 
-## 🛠️ Tech Stack
+## Screenshots
 
-- **Core**: HTML5, CSS3, JavaScript (ES6+ Vanilla OOP)
-- **Typography**: Google Fonts ([Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono), [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono), [Fira Code](https://fonts.google.com/specimen/Fira+Code))
-- **Build & Tooling**: [Vite](https://vitejs.dev/), [ESLint](https://eslint.org/)
+![Desktop landing screen showing a dark terminal-style tiling window manager layout with portfolio overview data, animated status display, zsh-style navigation, and About Me section](docs/screenshots/desktop-landing.webp)
+
+![AI Art and Motion Gallery view with the Fashion category filter active, showing featured fashion case study cards with multi-view and video badges](docs/screenshots/gallery-fashion.webp)
 
 ---
 
-## 🚀 Quick Start & Local Development
+## Highlights
+
+- **Terminal-style desktop UI** with keyboard-accessible tab navigation, shell-style section links (`cat about.md`, `ls gallery/`, `contact --info`), and focus management.
+- **Interactive gallery** with category and tag filtering, featured-first sorting, collapsible mobile filters, and shareable deep links such as `/gallery/?category=fashion` and `/gallery/#gallery/jacket-case-study`.
+- **Case-study lightbox** supporting multi-view images and web-optimized video playback, keyboard navigation, and clear `ORIGINAL PHOTO` vs `AI-GENERATED` labeling.
+- **Browser history support** so Back and Forward navigate cleanly between panes and gallery items without leaving the site, preserving query strings and focus state.
+- **Data-driven content** loaded dynamically from `data/*.json` so profile text, experience, projects, achievements, and gallery items can be updated without editing markup.
+- **Responsive layout** adapted for phones, tablets, and desktops, with the owner's intro and navigation prioritized on small screens.
+- **Accessibility & reduced motion** support, including semantic controls, `aria-live` announcements, and `prefers-reduced-motion` handling.
+- **Dev-only content pipeline** for preparing web-ready WebP images, H.264/AAC MP4 videos, posters, and validated gallery entries (see [Adding a Shoot](#adding-a-shoot)).
+
+---
+
+## Tech Stack & Architecture
+
+- **Frontend:** Vanilla HTML5, CSS3, and ES6+ JavaScript — no runtime framework or bundler.
+- **Entry points:** `index.html` and `gallery/index.html` (kept in parity by `npm run check:gallery`).
+- **Fonts:** [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono), [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono), and [Fira Code](https://fonts.google.com/specimen/Fira+Code).
+- **Local tooling:** [Vite](https://vitejs.dev/) is used only for local development and build verification, alongside [ESLint](https://eslint.org/) and `sharp` (dev-only).
+- **Deployment:** GitHub Actions deploys static files directly to GitHub Pages (`.github/workflows/deploy-main.yml` publishes `main` to the site root with `.nojekyll`; `.github/workflows/deploy-dev.yml` publishes `dev` to `/dev/`).
+- **PR checks (`.github/workflows/pr-checks.yml`):** Every pull request into `dev` or `main` runs:
+  1. `npm run lint` — ESLint checks
+  2. `npm run check:gallery` — `gallery/index.html` parity check
+  3. `npm run check:content` — `data/*.json` schema, asset path, placeholder, and media size budget checks
+  4. `npm run build` — Vite production build verification
+
+---
+
+## Getting Started
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) (v18 or higher recommended)
-- `npm` (comes bundled with Node.js)
+- [Node.js](https://nodejs.org/) v18 or higher (v20 is used in CI) and `npm`
+- `ffmpeg` and `ffprobe` on `PATH` (only required when processing videos with `npm run add-shoot`)
 
-### Installation
+### Setup
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/jilask/pf.git
-   cd pf
-   ```
+```bash
+git clone https://github.com/jilask/pf.git
+cd pf
+npm ci
+npm run dev
+```
 
-2. **Install dependencies** (optional for dev tools):
-   ```bash
-   npm install
-   ```
+Open the local URL printed by Vite (typically `http://localhost:5173`).
 
-3. **Start the local development server**:
-   ```bash
-   npm run dev
-   ```
+### Available Scripts
 
-4. **Open in browser**:
-   Navigate to `http://localhost:5173` (or the URL printed in your terminal).
-
----
-
-## 📜 Available NPM Scripts
-
-In the project directory, you can run:
-
-| Command | Action |
-|---|---|
-| `npm run dev` | Runs the app in development mode using Vite with HMR. |
-| `npm run build` | Bundles and optimizes the app for production in the `dist/` directory. |
-| `npm run preview` | Runs a local web server to preview the production build. |
-| `npm run lint` | Runs ESLint to inspect code for syntax and style issues. |
-| `npm run check:gallery` | Verifies `gallery/index.html` stays in sync with `index.html`. |
-| `npm run check:content` | Validates `data/*.json`, referenced asset paths, placeholders, and media size budgets. |
-| `npm run add-shoot -- <dir>` | Converts a source shoot folder into web-ready assets and appends a `data/gallery.json` entry. |
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the local Vite development server with HMR. |
+| `npm run build` | Run the Vite build check and output to `dist/`. |
+| `npm run preview` | Preview the built `dist/` output locally. |
+| `npm run lint` | Run ESLint across the repository. |
+| `npm run check:gallery` | Verify `gallery/index.html` stays in sync with `index.html`. |
+| `npm run check:content` | Validate `data/*.json`, asset paths, placeholders, and media size budgets. |
+| `npm run add-shoot -- <dir>` | Prepare a source shoot folder and append a validated entry to `data/gallery.json`. |
 
 ---
 
-## 📸 Adding a Shoot (Dev-Only Content Pipeline)
+## Adding a Shoot
 
-The portfolio deploys raw static files to GitHub Pages. `add-shoot` and `check:content` are **dev-only** Node scripts — the live site never imports them or `sharp`.
-
-### Prerequisites
-
-- **Node.js** (v18+ recommended) and `npm install` (installs `sharp` as a devDependency)
-- **`ffmpeg` and `ffprobe`** installed on `PATH` (required only when processing videos with `add-shoot`)
+`add-shoot` and `check:content` are **dev-only** Node scripts. The live site deploys raw static files and never imports them or `sharp`.
 
 ### Source Folder Convention
 
@@ -99,22 +94,9 @@ Keep raw source folders **outside** the repository (for example `~/pf-shoots/<sl
 
 ### `meta.json` Fields
 
-- **Required:**
-  - `title` (non-empty string)
-  - `tool` (non-empty string)
-  - `tags` (non-empty array of strings)
-  - `date` (`YYYY-MM-DD`)
-  - `category` (`"fashion"` | `"character"` | `"video"` | `"landscape"`)
-- **Conditional:**
-  - `audio` (`"keep"` | `"strip"`) — **REQUIRED if any video file has an audio track** (no default, so music licensing is always an explicit decision).
-- **Optional:**
-  - `featured` (boolean)
-  - `workflow` (string)
-  - `prompt` (string)
-  - `captions` (object mapping file stem to caption, e.g. `{"out-01": "Front view"}`)
-  - `cover` (file stem used for `coverThumb` on case studies; defaults to the first output)
-  - `thumbPosition` (CSS `object-position`, e.g. `"center 20%"`)
-  - `posterAt` (seconds into video for poster extraction; defaults to 15% of duration)
+- **Required:** `title`, `tool`, `tags` (non-empty array of strings), `date` (`YYYY-MM-DD`), `category` (`"fashion"` | `"character"` | `"video"` | `"landscape"`).
+- **Conditional:** `audio` (`"keep"` | `"strip"`) — **required if any video has an audio track** (no default, so music licensing is always an explicit decision).
+- **Optional:** `featured` (boolean), `workflow` (string), `prompt` (string), `captions` (map from file stem to caption string), `cover` (file stem for case-study `coverThumb`), `thumbPosition` (CSS `object-position`), `posterAt` (seconds for video poster extraction; defaults to 15% of duration).
 
 Example `meta.json`:
 
@@ -140,10 +122,10 @@ Example `meta.json`:
 ### Commands
 
 ```bash
-# Preview outputs and JSON entry without writing anything
+# Preview generated files and gallery.json entry without writing anything
 npm run add-shoot -- ~/pf-shoots/denim-jeans-fit --dry-run
 
-# Process images/videos into assets/gallery/ and append to data/gallery.json
+# Process assets into assets/gallery/ and append to data/gallery.json
 npm run add-shoot -- ~/pf-shoots/denim-jeans-fit
 
 # Overwrite an existing entry and its generated assets
@@ -153,42 +135,42 @@ npm run add-shoot -- ~/pf-shoots/denim-jeans-fit --replace
 npm run check:content
 ```
 
-- **Case studies** (2+ media items) write to `assets/gallery/<category>/<slug>/` with `<slug>-cover-thumb.webp`, marking `input` as `"role": "original"` and all other items as `"role": "ai"`.
+- **Case studies** (2+ media items) write to `assets/gallery/<category>/<slug>/` with `<slug>-cover-thumb.webp`, labeling `input` as `"role": "original"` and all other items as `"role": "ai"`.
 - **Single items** write flat to `assets/gallery/<category>/` as `<slug>-thumb.webp` + `<slug>-full.webp`, or `<slug>.mp4` + `<slug>-poster.webp`.
-- **Budgets flagged:** thumbnails > `150 KB`, full images > `800 KB`, videos > `12 MB`.
+- **Budgets checked:** thumbnails ≤ `150 KB`, full images ≤ `800 KB`, videos ≤ `12 MB`.
 
 ---
 
-## 📦 Build & Deployment
+## Project Structure
 
-### Build for Production
-
-```bash
-npm run build
+```text
+.
+├── index.html                    # Main entry point
+├── gallery/
+│   └── index.html                # Direct gallery entry point (uses <base href="../">)
+├── styles.css                    # Layout, theme, responsive rules, and motion styles
+├── script.js                     # Navigation, history routing, gallery, and lightbox logic
+├── render.js                     # Section and card HTML renderers
+├── icons.js                      # Inline SVG icon helper
+├── data/                         # JSON content files (profile, experience, projects, gallery)
+├── assets/                       # Optimized images, videos, posters, and icons
+├── scripts/                      # Dev-only validation and media-prep CLI scripts
+│   ├── add-shoot.js
+│   ├── check-content.js
+│   ├── check-gallery-sync.js
+│   └── content-budget-exceptions.json
+├── docs/
+│   └── screenshots/              # README preview screenshots
+├── .github/workflows/            # PR checks and GitHub Pages deploy workflows
+├── vite.config.js                # Local dev server and build-check configuration
+└── eslint.config.js              # ESLint configuration
 ```
 
-This compiles all assets into the `dist/` directory.
-
-### Deployment Options
-
-- **GitHub Pages**: Deploy static root files or configure GitHub Actions to deploy the `dist/` folder on `main` branch push.
-- **Vercel / Netlify / Cloudflare Pages**: Connect the repository and set the build command to `npm run build` and publish directory to `dist`.
-
 ---
 
-## 🗺️ Roadmap & Future Enhancements
+## License
 
-- [ ] **Interactive CLI Input**: Full command-line interface parsing arbitrary user commands (`help`, `clear`, `sudo`, `fetch`).
-- [ ] **Theme Engine**: Support for popular Linux color schemes (Nord, Gruvbox, Dracula, Tokyo Night, Solarized Dark).
-- [ ] **Tiling Window Physics**: Interactive drag-and-drop window resizing and floating/tiling toggles.
-- [ ] **Live GitHub API Integration**: Auto-populate project cards directly from GitHub repositories.
-- [ ] **Audio FX**: Toggleable key click sounds and terminal bell chime.
-
----
-
-## 📄 License
-
-- **Source code & layout template:** Distributed under the MIT License.
+- **Source code & layout template:** Licensed under the MIT License.
 - **Personal content & media (`assets/`, `data/`, `content/`):** All Rights Reserved by AliJ A. Shaikh — not covered by the MIT License.
 
 See [LICENSE](LICENSE) for full terms.
