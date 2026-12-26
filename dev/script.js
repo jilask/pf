@@ -37,6 +37,12 @@ class ArchPortfolio {
         this.lastFocusedArcadeRowId = null;
         this.activeSnakeGame = null;
 
+        // History / hash routing state
+        this.isHandlingPopstate = false;
+        this.hasInitializedHistory = false;
+        this.lastVisibleWorkspace = 1;
+        this.lastVisiblePane = 'about';
+
         this.init();
     }
 
@@ -86,17 +92,387 @@ class ArchPortfolio {
         }
     }
 
+    getPaneHashMap() {
+        return {
+            about: '#about',
+            skills: '#skills',
+            experience: '#experience',
+            achievements: '#achievements',
+            portfolio: '#projects',
+            contact: '#contact',
+            gallery: '#gallery',
+            devlog: '#devlog'
+        };
+    }
+
+    isDevlogVisible() {
+        const devlogNavItem = document.querySelector('.nav-item[data-command="devlog"]');
+        return Boolean(devlogNavItem && !devlogNavItem.hidden);
+    }
+
+    sectionToHash(command) {
+        const map = this.getPaneHashMap();
+        return Object.prototype.hasOwnProperty.call(map, command) ? map[command] : '';
+    }
+
+    buildUrlWithHash(hash) {
+        const normalizedHash = hash ? (hash.startsWith('#') ? hash : `#${hash}`) : '';
+        return `${window.location.pathname}${window.location.search}${normalizedHash}`;
+    }
+
+    parseLocationHash(rawHash) {
+        if (typeof rawHash !== 'string' || !rawHash) return null;
+        const stripped = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
+        if (!stripped) return null;
+
+        // Allowlist pane hashes and #gallery/<id> piece hashes only (never use raw hash in DOM or selectors)
+        const galleryPieceMatch = stripped.match(/^gallery\/(.+)$/i);
+        if (galleryPieceMatch) {
+            let decodedId = '';
+            try {
+                decodedId = decodeURIComponent(galleryPieceMatch[1]);
+            } catch {
+                return null;
+            }
+            if (!/^[A-Za-z0-9._-]+$/.test(decodedId)) {
+                return null;
+            }
+            return { type: 'lightbox', pane: 'gallery', itemId: decodedId };
+        }
+
+        const hashToCommand = {
+            about: 'about',
+            skills: 'skills',
+            experience: 'experience',
+            achievements: 'achievements',
+            projects: 'portfolio',
+            contact: 'contact',
+            gallery: 'gallery',
+            devlog: 'devlog'
+        };
+        const lower = stripped.toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(hashToCommand, lower)) {
+            const command = hashToCommand[lower];
+            if (command === 'devlog' && !this.isDevlogVisible()) {
+                return null;
+            }
+            return { type: 'pane', pane: command };
+        }
+
+        return null;
+    }
+
+    getGalleryItemsArray() {
+        if (!this.data || !this.data.gallery) return [];
+        return Array.isArray(this.data.gallery)
+            ? this.data.gallery
+            : (Array.isArray(this.data.gallery.items) ? this.data.gallery.items : []);
+    }
+
+    findGalleryItemById(itemId) {
+        if (typeof itemId !== 'string' || !itemId) return null;
+        return this.getGalleryItemsArray().find(item => item && item.id === itemId) || null;
+    }
+
+    findGalleryCardById(itemId) {
+        if (typeof itemId !== 'string' || !itemId) return null;
+        const cards = document.querySelectorAll('.gallery-card');
+        for (const card of cards) {
+            if (card.dataset && card.dataset.id === itemId) {
+                return card;
+            }
+        }
+        return null;
+    }
+
+    isCurrentHistoryLightboxPushed() {
+        const current = window.history.state;
+        return Boolean(current && current.pfRoute && current.type === 'lightbox' && current.pushedByLightbox === true);
+    }
+
+    pushLightboxHistory(itemId, { replace = false, pushedByLightbox = !replace } = {}) {
+        if (this.isHandlingPopstate || typeof itemId !== 'string' || !itemId) return;
+        const hash = `#gallery/${encodeURIComponent(itemId)}`;
+        const state = {
+            pfRoute: true,
+            type: 'lightbox',
+            pane: 'gallery',
+            itemId,
+            pushedByLightbox: Boolean(pushedByLightbox)
+        };
+        const url = this.buildUrlWithHash(hash);
+
+        try {
+            if (replace) {
+                window.history.replaceState(state, '', url);
+            } else {
+                const current = window.history.state;
+                if (current && current.pfRoute && current.type === 'lightbox' && current.itemId === itemId && window.location.hash === hash) {
+                    return;
+                }
+                window.history.pushState(state, '', url);
+            }
+        } catch (err) {
+            console.warn('[Portfolio History] Unable to update lightbox history state:', err);
+        }
+    }
+
+    isCurrentHistoryWs5() {
+        const current = window.history.state;
+        return Boolean(current && current.pfRoute && current.type === 'ws5');
+    }
+
+    pushWs5History(prevWorkspace, prevPane) {
+        if (this.isHandlingPopstate) return;
+        // Neutral state-only entry: exact same URL, no hash or visible label change
+        const state = {
+            pfRoute: true,
+            type: 'ws5',
+            prevWorkspace: (prevWorkspace >= 1 && prevWorkspace <= 4) ? prevWorkspace : 1,
+            prevPane: typeof prevPane === 'string' && prevPane ? prevPane : 'about',
+            pushedByWs5: true
+        };
+        try {
+            window.history.pushState(state, '', window.location.href);
+        } catch (err) {
+            console.warn('[Portfolio History] Unable to update history state:', err);
+        }
+    }
+
+    replaceWs5History() {
+        if (this.isHandlingPopstate || !this.isCurrentHistoryWs5()) return;
+        const current = window.history.state;
+        const state = {
+            pfRoute: true,
+            type: 'ws5',
+            prevWorkspace: (current && current.prevWorkspace >= 1 && current.prevWorkspace <= 4) ? current.prevWorkspace : this.lastVisibleWorkspace,
+            prevPane: (current && typeof current.prevPane === 'string') ? current.prevPane : this.lastVisiblePane,
+            pushedByWs5: Boolean(current && current.pushedByWs5)
+        };
+        try {
+            window.history.replaceState(state, '', window.location.href);
+        } catch (err) {
+            console.warn('[Portfolio History] Unable to replace history state:', err);
+        }
+    }
+
+    exitWorkspace5() {
+        if (this.isCurrentHistoryWs5() && window.history.state.pushedByWs5 === true) {
+            window.history.back();
+            return;
+        }
+        const fallbackWs = (this.lastVisibleWorkspace >= 1 && this.lastVisibleWorkspace <= 4) ? this.lastVisibleWorkspace : 1;
+        this.switchWorkspace(fallbackWs);
+        const targetTab = document.querySelector(`.workspace-item[aria-label^="Workspace ${fallbackWs}"]`) ||
+            document.querySelector('.workspace-item[aria-label^="Workspace 1"]');
+        if (targetTab) {
+            targetTab.focus();
+        }
+    }
+
+    pushPaneHistory(command, replace = false) {
+        if (this.isHandlingPopstate) return;
+        const hash = this.sectionToHash(command);
+        if (!hash) return;
+        if (command === 'devlog' && !this.isDevlogVisible()) return;
+
+        const state = { pfRoute: true, type: 'pane', pane: command };
+        const url = this.buildUrlWithHash(hash);
+
+        try {
+            if (replace) {
+                window.history.replaceState(state, '', url);
+            } else {
+                const current = window.history.state;
+                if (current && current.pfRoute && current.type === 'pane' && current.pane === command && window.location.hash === hash) {
+                    return;
+                }
+                window.history.pushState(state, '', url);
+            }
+        } catch (err) {
+            console.warn('[Portfolio History] Unable to update history state:', err);
+        }
+    }
+
+    getPaneLabel(command) {
+        const labels = {
+            about: 'About',
+            skills: 'Skills',
+            experience: 'Experience',
+            achievements: 'Achievements',
+            portfolio: 'Projects',
+            gallery: 'Gallery',
+            contact: 'Contact',
+            devlog: 'Devlog'
+        };
+        return Object.prototype.hasOwnProperty.call(labels, command) ? labels[command] : 'Portfolio';
+    }
+
+    announceRoute(message) {
+        if (!message) return;
+        let announcer = document.getElementById('route-announcer');
+        if (!announcer) {
+            announcer = document.createElement('div');
+            announcer.id = 'route-announcer';
+            announcer.className = 'sr-only';
+            announcer.setAttribute('role', 'status');
+            announcer.setAttribute('aria-live', 'polite');
+            announcer.setAttribute('aria-atomic', 'true');
+            document.body.appendChild(announcer);
+        }
+        announcer.textContent = '';
+        requestAnimationFrame(() => {
+            announcer.textContent = message;
+        });
+    }
+
+    focusActivePaneHeading() {
+        requestAnimationFrame(() => {
+            const content = document.getElementById('portfolio-content');
+            if (!content) return;
+            const heading = content.querySelector('h1, h2, h3') || content.querySelector('.content-section');
+            if (!heading) return;
+            const hadTabindex = heading.hasAttribute('tabindex');
+            if (!hadTabindex) {
+                heading.setAttribute('tabindex', '-1');
+            }
+            const isReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            heading.focus({ preventScroll: isReducedMotion });
+            if (!hadTabindex) {
+                heading.addEventListener('blur', () => {
+                    heading.removeAttribute('tabindex');
+                }, { once: true });
+            }
+        });
+    }
+
+    setupHistoryRouting() {
+        window.addEventListener('popstate', (event) => this.handlePopstate(event));
+    }
+
+    handlePopstate(event) {
+        const state = event && event.state;
+        this.isHandlingPopstate = true;
+        try {
+            const modal = document.getElementById('gallery-lightbox');
+            const isLightboxOpen = Boolean(modal && !modal.hidden);
+
+            if (state && state.pfRoute && state.type === 'ws5') {
+                if (isLightboxOpen) {
+                    this.closeGalleryLightbox(false, false);
+                }
+                if (typeof state.prevWorkspace === 'number' && state.prevWorkspace >= 1 && state.prevWorkspace <= 4) {
+                    this.lastVisibleWorkspace = state.prevWorkspace;
+                }
+                if (typeof state.prevPane === 'string' && state.prevPane) {
+                    this.lastVisiblePane = state.prevPane;
+                }
+                this.switchWorkspace(5, true, { skipHistory: true });
+                return;
+            }
+
+            if (this.currentWorkspace === 5) {
+                const restorePane = (state && typeof state.pane === 'string') ? state.pane : this.lastVisiblePane;
+                const restoreWs = (this.lastVisibleWorkspace >= 1 && this.lastVisibleWorkspace <= 4)
+                    ? this.lastVisibleWorkspace
+                    : (restorePane === 'gallery' ? 3 : 2);
+                this.switchWorkspace(restoreWs, true, { skipHistory: true });
+
+                if (!state || state.type === 'pane') {
+                    const targetPane = (state && state.pfRoute && typeof state.pane === 'string')
+                        ? (state.pane === 'devlog' && !this.isDevlogVisible() ? 'about' : state.pane)
+                        : (restorePane === 'devlog' && !this.isDevlogVisible() ? 'about' : restorePane);
+                    if (this.currentSection !== targetPane) {
+                        this.navigateToSection(targetPane, true, { skipHistory: true });
+                    }
+                    this.focusActivePaneHeading();
+                    this.announceRoute(`Returned to ${this.getPaneLabel(targetPane)}`);
+                    return;
+                }
+            }
+
+            if (state && state.pfRoute && state.type === 'lightbox' && typeof state.itemId === 'string') {
+                const targetItem = this.findGalleryItemById(state.itemId);
+                if (this.currentSection !== 'gallery') {
+                    this.navigateToSection('gallery', true, { skipHistory: true });
+                }
+                if (targetItem) {
+                    this.openGalleryLightbox(targetItem.id, { fromHistory: true, allowUnfilteredFallback: true });
+                    this.announceRoute(`Opened viewer for ${targetItem.title || 'gallery item'}`);
+                } else if (isLightboxOpen) {
+                    this.closeGalleryLightbox(true, false);
+                    this.announceRoute('Closed viewer, returned to Gallery');
+                }
+                return;
+            }
+
+            if (isLightboxOpen) {
+                this.closeGalleryLightbox(true, false);
+                this.announceRoute('Closed viewer, returned to Gallery');
+            }
+
+            if (state && state.pfRoute && state.type === 'pane' && typeof state.pane === 'string') {
+                const targetPane = state.pane === 'devlog' && !this.isDevlogVisible() ? 'about' : state.pane;
+                if (this.currentSection !== targetPane) {
+                    this.navigateToSection(targetPane, true, { skipHistory: true });
+                    this.focusActivePaneHeading();
+                    this.announceRoute(`Navigated to ${this.getPaneLabel(targetPane)}`);
+                }
+                return;
+            }
+
+            const parsed = this.parseLocationHash(window.location.hash);
+            if (parsed && parsed.type === 'lightbox') {
+                const targetItem = this.findGalleryItemById(parsed.itemId);
+                if (this.currentSection !== 'gallery') {
+                    this.navigateToSection('gallery', true, { skipHistory: true });
+                }
+                if (targetItem) {
+                    this.openGalleryLightbox(targetItem.id, { fromHistory: true, allowUnfilteredFallback: true });
+                    this.announceRoute(`Opened viewer for ${targetItem.title || 'gallery item'}`);
+                }
+                return;
+            }
+            if (parsed && parsed.type === 'pane') {
+                if (this.currentSection !== parsed.pane) {
+                    this.navigateToSection(parsed.pane, true, { skipHistory: true });
+                    this.focusActivePaneHeading();
+                    this.announceRoute(`Navigated to ${this.getPaneLabel(parsed.pane)}`);
+                }
+                return;
+            }
+
+            // Fallback when popping to initial entry with no hash
+            const fallbackPane = document.body && document.body.dataset && document.body.dataset.openPane === 'gallery'
+                ? 'gallery'
+                : 'about';
+            if (this.currentSection !== fallbackPane) {
+                this.navigateToSection(fallbackPane, true, { skipHistory: true });
+                this.focusActivePaneHeading();
+                this.announceRoute(`Navigated to ${this.getPaneLabel(fallbackPane)}`);
+            }
+        } finally {
+            this.isHandlingPopstate = false;
+        }
+    }
+
     async init() {
         // Resolve initial pane synchronously before async data fetch to avoid stale nav highlight flash
         const urlParams = new URLSearchParams(window.location.search);
         const queryOpen = urlParams.get('open');
         const initialPane = window.__initialPane || (document.body && document.body.dataset ? document.body.dataset.openPane : null) || queryOpen;
         const isGalleryDeepLink = Boolean(initialPane && initialPane.toLowerCase() === 'gallery');
+        const initialHashRoute = this.parseLocationHash(window.location.hash);
 
-        if (isGalleryDeepLink) {
+        if (isGalleryDeepLink || (initialHashRoute && initialHashRoute.pane === 'gallery')) {
             const galleryNavItem = document.querySelector('.nav-item[data-command="gallery"]');
             if (galleryNavItem) {
                 this.updateActiveNav(galleryNavItem);
+            }
+        } else if (initialHashRoute && initialHashRoute.type === 'pane' && initialHashRoute.pane !== 'devlog') {
+            const targetNavItem = document.querySelector(`.nav-item[data-command="${initialHashRoute.pane}"]`);
+            if (targetNavItem) {
+                this.updateActiveNav(targetNavItem);
             }
         }
 
@@ -113,6 +489,7 @@ class ArchPortfolio {
         this.setupNavigation();
         this.setupGalleryLightbox();
         this.setupArcade();
+        this.setupHistoryRouting();
         await this.loadAllData();
 
         // Populate calm monitor panes once site data files are loaded
@@ -124,14 +501,39 @@ class ArchPortfolio {
             devlogNavItem.hidden = !Array.isArray(posts) || posts.length < 2;
         }
 
-        if (isGalleryDeepLink) {
-            const allowedCategories = ['fashion', 'character', 'landscape', 'video'];
-            const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
-            this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
-            this.navigateToSection('gallery', true);
+        const resolvedHashRoute = this.parseLocationHash(window.location.hash);
+        const allowedCategories = ['fashion', 'character', 'landscape', 'video'];
+        const rawCategory = (urlParams.get('category') || '').trim().toLowerCase();
+        this.galleryFilterCategory = allowedCategories.includes(rawCategory) ? rawCategory : 'all';
+
+        if (resolvedHashRoute && resolvedHashRoute.type === 'lightbox') {
+            this.navigateToSection('gallery', true, { skipHistory: true });
+            const matchedItem = this.findGalleryItemById(resolvedHashRoute.itemId);
+            if (matchedItem) {
+                this.pushLightboxHistory(matchedItem.id, { replace: true, pushedByLightbox: false });
+                this.openGalleryLightbox(matchedItem.id, { fromHistory: true, allowUnfilteredFallback: true });
+            } else {
+                this.pushPaneHistory('gallery', true);
+            }
+        } else if (resolvedHashRoute && resolvedHashRoute.type === 'pane') {
+            this.navigateToSection(resolvedHashRoute.pane, true, { skipHistory: true });
+            this.pushPaneHistory(resolvedHashRoute.pane, true);
+        } else if (isGalleryDeepLink) {
+            this.navigateToSection('gallery', true, { skipHistory: true });
+            this.pushPaneHistory('gallery', true);
         } else {
             this.loadSection('about');
+            try {
+                window.history.replaceState(
+                    { pfRoute: true, type: 'pane', pane: 'about' },
+                    '',
+                    `${window.location.pathname}${window.location.search}${window.location.hash}`
+                );
+            } catch (err) {
+                console.warn('[Portfolio History] Unable to initialize history state:', err);
+            }
         }
+        this.hasInitializedHistory = true;
 
         if (typeof this.startSystemUpdates === 'function') {
             this.startSystemUpdates();
@@ -739,6 +1141,7 @@ class ArchPortfolio {
         workspaceItems.forEach((item, index) => {
             const handleWorkspaceClick = () => {
                 const targetWorkspace = index + 1;
+                const wasWs5 = this.currentWorkspace === 5;
                 this.switchWorkspace(targetWorkspace);
 
                 // Auto-load section if switching workspace via top bar
@@ -747,13 +1150,17 @@ class ArchPortfolio {
                     if (galleryNavItem) {
                         this.executeCommand('gallery');
                         this.updateActiveNav(galleryNavItem);
+                        this.pushPaneHistory('gallery', wasWs5);
                     }
                 } else if (targetWorkspace === 2 && this.currentSection === 'gallery') {
                     const aboutNavItem = document.querySelector('[data-command="about"]');
                     if (aboutNavItem) {
                         this.executeCommand('about');
                         this.updateActiveNav(aboutNavItem);
+                        this.pushPaneHistory('about', wasWs5);
                     }
+                } else if (wasWs5 && targetWorkspace !== 5) {
+                    this.pushPaneHistory(this.currentSection, true);
                 }
             };
 
@@ -785,9 +1192,11 @@ class ArchPortfolio {
         setInterval(() => this.updateSystemInfo(), 5000);
     }
 
-    navigateToSection(command, immediate = false) {
+    navigateToSection(command, immediate = false, options = {}) {
         const navItem = document.querySelector(`.nav-item[data-command="${command}"]`);
         const targetWorkspace = command === 'gallery' ? 3 : 2;
+        const { skipHistory = false, replaceHistory = false } = options;
+        const wasWs5 = this.currentWorkspace === 5;
 
         this.switchWorkspace(targetWorkspace, immediate);
         this.executeCommand(command, immediate);
@@ -795,10 +1204,15 @@ class ArchPortfolio {
             this.updateActiveNav(navItem);
         }
 
+        if (!skipHistory) {
+            this.pushPaneHistory(command, replaceHistory || wasWs5);
+        }
+
         if (!immediate && window.innerWidth < 1024) {
             const targetWindow = document.getElementById('portfolio-window');
             if (targetWindow) {
-                targetWindow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                const isReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                targetWindow.scrollIntoView({ behavior: isReducedMotion ? 'auto' : 'smooth', block: 'start' });
             }
         }
     }
@@ -825,7 +1239,8 @@ class ArchPortfolio {
         });
     }
 
-    switchWorkspace(index, immediate = false) {
+    switchWorkspace(index, immediate = false, options = {}) {
+        const { skipHistory = false } = options;
         if (typeof this.recordNavigationForAiCore === 'function') {
             this.recordNavigationForAiCore();
         }
@@ -834,7 +1249,16 @@ class ArchPortfolio {
             this.applyWorkspaceLayout(index);
             return;
         }
+        const prevWorkspace = this.currentWorkspace;
+        if (prevWorkspace >= 1 && prevWorkspace <= 4) {
+            this.lastVisibleWorkspace = prevWorkspace;
+            this.lastVisiblePane = this.currentSection;
+        }
         this.currentWorkspace = index;
+
+        if (index === 5 && !skipHistory) {
+            this.pushWs5History(this.lastVisibleWorkspace, this.lastVisiblePane);
+        }
 
         document.querySelectorAll('.workspace-item').forEach((w, i) => {
             w.classList.remove('active');
@@ -2042,22 +2466,38 @@ class ArchPortfolio {
         }
     }
 
-    openGalleryLightbox(itemId) {
+    openGalleryLightbox(itemId, options = {}) {
         if (!this.data || !this.data.gallery) return;
-        const items = this.getFilteredAndSortedGalleryItems();
-        if (items.length === 0) return;
+        const { fromHistory = false, allowUnfilteredFallback = false } = options;
 
-        this.lightboxItems = items;
+        let items = this.getFilteredAndSortedGalleryItems();
         let index = items.findIndex(item => item.id === itemId);
+
+        if (index === -1 && allowUnfilteredFallback) {
+            const allItems = this.getGalleryItemsArray();
+            const fallbackIndex = allItems.findIndex(item => item && item.id === itemId);
+            if (fallbackIndex !== -1) {
+                items = allItems;
+                index = fallbackIndex;
+            }
+        }
+
+        if (items.length === 0) return;
         if (index === -1) index = 0;
 
+        this.lightboxItems = items;
         this.currentLightboxIndex = index;
         this.currentCaseStudySubIndex = 0;
-        this.previousFocusedElement = document.activeElement;
+        const cardEl = this.findGalleryCardById(items[index].id);
+        this.previousFocusedElement = cardEl || document.activeElement;
         this.isPromptExpanded = false;
         this.isPromptRevealedInModal = false;
 
         this.updateLightboxContent();
+
+        if (!fromHistory && items[index] && items[index].id) {
+            this.pushLightboxHistory(items[index].id, { replace: false, pushedByLightbox: true });
+        }
 
         const modal = document.getElementById('gallery-lightbox');
         if (modal) {
@@ -2084,9 +2524,15 @@ class ArchPortfolio {
         document.addEventListener('keydown', this.lightboxKeydownHandler);
     }
 
-    closeGalleryLightbox(restoreFocus = true) {
+    closeGalleryLightbox(restoreFocus = true, syncHistory = true) {
         const modal = document.getElementById('gallery-lightbox');
         if (!modal || modal.hidden) return;
+
+        // If the current history entry was pushed by opening the lightbox, pop it cleanly
+        if (syncHistory && !this.isHandlingPopstate && this.isCurrentHistoryLightboxPushed()) {
+            window.history.back();
+            return;
+        }
 
         // Pause any playing videos when closing lightbox
         const mediaWrapper = document.getElementById('lightbox-media-wrapper');
@@ -2105,6 +2551,13 @@ class ArchPortfolio {
         if (this.lightboxKeydownHandler) {
             document.removeEventListener('keydown', this.lightboxKeydownHandler);
             this.lightboxKeydownHandler = null;
+        }
+
+        if (syncHistory && !this.isHandlingPopstate) {
+            const current = window.history.state;
+            if (current && current.pfRoute && current.type === 'lightbox') {
+                this.pushPaneHistory('gallery', true);
+            }
         }
 
         // Return focus to originating or navigated grid thumbnail
@@ -2152,12 +2605,16 @@ class ArchPortfolio {
         this.isPromptRevealedInModal = false;
         this.updateLightboxContent();
 
-        // Update return focus target to match newly navigated item in gallery grid
+        // Update return focus target and URL hash (replaceState so Back closes in one step)
         const currentItem = this.lightboxItems[this.currentLightboxIndex];
         if (currentItem) {
-            const cardEl = document.querySelector(`.gallery-card[data-id="${currentItem.id}"]`);
+            const cardEl = this.findGalleryCardById(currentItem.id);
             if (cardEl) {
                 this.previousFocusedElement = cardEl;
+            }
+            if (currentItem.id) {
+                const pushedFlag = this.isCurrentHistoryLightboxPushed();
+                this.pushLightboxHistory(currentItem.id, { replace: true, pushedByLightbox: pushedFlag });
             }
         }
     }
@@ -2184,8 +2641,10 @@ class ArchPortfolio {
     }
 
     navigateToContactFromLightbox() {
-        this.closeGalleryLightbox(false);
-        this.navigateToSection('contact', true);
+        const shouldReplace = this.isCurrentHistoryLightboxPushed() ||
+            Boolean(window.history.state && window.history.state.type === 'lightbox');
+        this.closeGalleryLightbox(false, false);
+        this.navigateToSection('contact', true, { replaceHistory: shouldReplace });
 
         requestAnimationFrame(() => {
             const portfolioWindow = document.getElementById('portfolio-window');
@@ -2204,12 +2663,15 @@ class ArchPortfolio {
     }
 
     navigateToRelatedProject(projectId) {
-        this.closeGalleryLightbox();
+        const shouldReplace = this.isCurrentHistoryLightboxPushed() ||
+            Boolean(window.history.state && window.history.state.type === 'lightbox');
+        this.closeGalleryLightbox(false, false);
         this.switchWorkspace(2);
         const navItem = document.querySelector('[data-command="portfolio"]');
         if (navItem) {
             this.updateActiveNav(navItem);
         }
+        this.pushPaneHistory('portfolio', shouldReplace);
         this.showProject(projectId);
     }
 
@@ -2673,27 +3135,18 @@ class ArchPortfolio {
                     // If viewing a game placeholder, return to arcade menu
                     this.returnToArcadeMenu();
                 } else {
-                    // If at root arcade menu, exit back to Workspace 1
-                    this.switchWorkspace(1);
-                    const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]') ||
-                        document.querySelector('.workspace-item[aria-label^="Workspace 5"]');
-                    if (targetTab) {
-                        targetTab.focus();
-                    }
+                    // If at root arcade menu, exit back to previous visible state
+                    this.exitWorkspace5();
                 }
             }
         });
 
-        // Window controls for arcade window (close -> return to workspace 1)
+        // Window controls for arcade window (close -> return to previous visible state)
         const arcadeCloseBtn = document.querySelector('#arcade-window .control.close');
         if (arcadeCloseBtn) {
             const handleArcadeClose = (e) => {
                 e.stopPropagation();
-                this.switchWorkspace(1);
-                const targetTab = document.querySelector('.workspace-item[aria-label^="Workspace 1"]');
-                if (targetTab) {
-                    targetTab.focus();
-                }
+                this.exitWorkspace5();
             };
             arcadeCloseBtn.addEventListener('click', handleArcadeClose);
             arcadeCloseBtn.addEventListener('keydown', (e) => {
@@ -2981,6 +3434,7 @@ class ArchPortfolio {
     openArcadeGame(gameId, triggerEl) {
         this.lastFocusedArcadeRowId = gameId;
         this.currentArcadeView = gameId;
+        this.replaceWs5History();
         this.renderArcade();
     }
 
@@ -2998,6 +3452,7 @@ class ArchPortfolio {
             this.activeGradientGame = null;
         }
         this.currentArcadeView = 'menu';
+        this.replaceWs5History();
         this.renderArcade();
     }
 }
