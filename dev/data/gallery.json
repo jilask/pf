@@ -5,7 +5,6 @@
     "category": "fashion",
     "coverThumb": "assets/gallery/fashion/jacket/jacket-cover-thumb.webp",
     "tool": "Nano Banana 2 Lite",
-    "prompt": "[TODO: shared/primary prompt]",
     "tags": [
       "Nano Banana 2 Lite",
       "Flux 3.0 video"
@@ -77,7 +76,6 @@
     "category": "fashion",
     "coverThumb": "assets/gallery/fashion/dress/dress-cover-thumb.webp",
     "tool": "ChatGPT Image 2.0",
-    "prompt": "[TODO: shared/primary prompt]",
     "tags": [
       "ChatGPT Image 2.0",
       "Fashion",
@@ -109,7 +107,6 @@
     "category": "fashion",
     "coverThumb": "assets/gallery/fashion/jumper/jumper-cover-thumb.webp",
     "tool": "ChatGPT Image 2.0",
-    "prompt": "[TODO: shared/primary prompt]",
     "tags": [
       "ChatGPT Image 2.0",
       "Fashion",
@@ -143,7 +140,6 @@
     "thumb": "assets/gallery/character/dragon-sheet-thumb.webp",
     "full": "assets/gallery/character/dragon-sheet-full.webp",
     "tool": "ChatGPT Image 2.0",
-    "prompt": "[TODO: add prompt]",
     "tags": [
       "ChatGPT Image 2.0"
     ],
@@ -158,7 +154,6 @@
     "thumb": "assets/gallery/character/knight-sheet-thumb.webp",
     "full": "assets/gallery/character/knight-sheet-full.webp",
     "tool": "ChatGPT Image 2.0",
-    "prompt": "[TODO: add prompt]",
     "tags": [
       "ChatGPT Image 2.0"
     ],
@@ -173,7 +168,6 @@
     "thumb": "assets/gallery/landscape/landscape-thumb.webp",
     "full": "assets/gallery/landscape/landscape-full.webp",
     "tool": "ChatGPT Image 2.0",
-    "prompt": "[TODO: add prompt]",
     "tags": [
       "ChatGPT Image 2.0"
     ],
@@ -188,7 +182,6 @@
     "thumb": "assets/gallery/video/dragon-rider-pov-poster.webp",
     "full": "assets/gallery/video/dragon-rider-pov.mp4",
     "tool": "Flux 3.0 video",
-    "prompt": "[TODO: add prompt]",
     "tags": [
       "Flux 3.0 video"
     ],
@@ -203,7 +196,6 @@
     "thumb": "assets/gallery/video/knight-cowboy-poster.webp",
     "full": "assets/gallery/video/knight-cowboy.mp4",
     "tool": "Gemini Omni Video 1.1 Flash",
-    "prompt": "[TODO: add prompt]",
     "tags": [
       "Gemini Omni Video 1.1 Flash"
     ],
@@ -218,7 +210,6 @@
     "thumb": "assets/gallery/video/orange-cat-poster.webp",
     "full": "assets/gallery/video/orange-cat.mp4",
     "tool": "Flux 3.0 video",
-    "prompt": "[TODO: add prompt]",
     "tags": [
       "Flux 3.0 video"
     ],
@@ -233,7 +224,6 @@
     "thumb": "assets/gallery/video/rainy-window-poster.webp",
     "full": "assets/gallery/video/rainy-window.mp4",
     "tool": "Gemini Omni Video 1.1 Flash",
-    "prompt": "[TODO: add prompt]",
     "tags": [
       "Gemini Omni Video 1.1 Flash"
     ],

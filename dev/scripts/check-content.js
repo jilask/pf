@@ -58,14 +58,23 @@ function walkFiles(dir) {
     return out;
 }
 
-function walkStrings(value, jsonPath, visitor) {
+function walkStrings(value, jsonPath, visitor, entryId = null) {
     if (typeof value === 'string') {
-        visitor(value, jsonPath);
+        visitor(value, jsonPath, entryId);
     } else if (Array.isArray(value)) {
-        value.forEach((v, idx) => walkStrings(v, `${jsonPath}[${idx}]`, visitor));
+        value.forEach((v, idx) => {
+            const childId = (v && typeof v === 'object' && !Array.isArray(v) && typeof v.id === 'string' && v.id.trim() !== '')
+                ? v.id
+                : entryId;
+            const childPath = (childId && childId !== entryId)
+                ? `[id=${childId}]`
+                : `${jsonPath}[${idx}]`;
+            walkStrings(v, childPath, visitor, childId);
+        });
     } else if (value && typeof value === 'object') {
+        const currentId = (typeof value.id === 'string' && value.id.trim() !== '') ? value.id : entryId;
         for (const [k, v] of Object.entries(value)) {
-            walkStrings(v, jsonPath ? `${jsonPath}.${k}` : k, visitor);
+            walkStrings(v, jsonPath ? `${jsonPath}.${k}` : k, visitor, currentId);
         }
     }
 }
@@ -96,7 +105,12 @@ function main() {
                 sizeExceptions = new Set(exc.sizeExceptions.map(e => (typeof e === 'string' ? e : e.path)));
             }
             if (Array.isArray(exc.placeholderExceptions)) {
-                placeholderExceptions = new Set(exc.placeholderExceptions.map(e => `${e.file}:${e.path}`));
+                placeholderExceptions = new Set(exc.placeholderExceptions.map(e => {
+                    if (e && typeof e.id === 'string' && typeof e.field === 'string') {
+                        return `${e.file}:id=${e.id}.${e.field}`;
+                    }
+                    return `${e.file}:${e.field || e.path || ''}`;
+                }));
             }
         } catch (err) {
             errors.push(`scripts/content-budget-exceptions.json: invalid JSON (${err.message})`);
@@ -124,11 +138,12 @@ function main() {
         }
         parsedData.set(file, parsed);
 
-        walkStrings(parsed, '', (str, jsonPath) => {
+        walkStrings(parsed, '', (str, jsonPath, entryId) => {
             // Check placeholder patterns
             const matchedPlaceholder = PLACEHOLDER_PATTERNS.find(p => p.regex.test(str));
             if (matchedPlaceholder) {
-                const key = `${relFile}:${jsonPath}`;
+                const fieldKey = jsonPath.replace(/^\[id=[^\]]+\]\.?/, '');
+                const key = entryId ? `${relFile}:id=${entryId}.${fieldKey}` : `${relFile}:${jsonPath}`;
                 if (placeholderExceptions.has(key)) {
                     knownNotes.push(`${relFile}${jsonPath}: known placeholder exception ("${matchedPlaceholder.label}")`);
                 } else {
